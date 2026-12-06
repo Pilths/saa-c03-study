@@ -1,0 +1,1710 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AWS SAA-C03 Mobile Study App</title>
+  <script src="vendor/tailwind.js"></script>
+  <script>
+    // Configure Tailwind dark mode and custom theme tokens
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            slatebg: '#0B1120',
+            cardbg: '#131C31',
+            cardhover: '#1A253F',
+            aws: '#FF9900',
+            awsdim: '#3B280D'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Mobile-first layout guards and base typography */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #0B1120;
+      color: #F1F5F9;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+      overflow-x: hidden;
+      width: 100%;
+    }
+    /* Hide scrollbars on horizontal swipe rows */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* Underlined glossary terms inside prose */
+    .glossary-term {
+      border-bottom: 1.5px dashed #38BDF8;
+      color: #7DD3FC;
+      cursor: pointer;
+      padding: 1px 2px;
+      font-weight: 500;
+    }
+    /* Minimum 44px touch target floor */
+    .tap-target {
+      min-height: 44px;
+      min-width: 44px;
+    }
+    /* Smooth direct-DOM accordion transitions */
+    .accordion-body {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 0.22s ease-out;
+    }
+    .accordion-body.open {
+      grid-template-rows: 1fr;
+    }
+    .accordion-inner {
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body class="bg-slatebg text-slate-100 min-h-screen flex flex-col">
+
+  <!-- TOP STICKY HEADER: DAY PICKER (D1-D14) AND LESSON CHIPS -->
+  <header class="sticky top-0 z-30 bg-slatebg/95 backdrop-blur border-b border-slate-800">
+    <div class="max-w-lg mx-auto px-3 pt-2.5 pb-2">
+      <div class="flex items-center justify-between mb-2">
+        <div class="flex items-center gap-2">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-aws"></span>
+          <span class="font-extrabold text-sm tracking-wide text-slate-100">AWS SAA-C03</span>
+        </div>
+        <span id="dayStatusLabel" class="text-xs font-semibold text-slate-400">Day 1 • Ready</span>
+      </div>
+
+      <!-- Horizontal Day Picker D1 to D14 -->
+      <div id="dayPicker" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1" role="tablist" aria-label="Study Days"></div>
+
+      <!-- Horizontal Lesson Chips (Learn Tab on Active Day) -->
+      <div id="lessonPickerWrap" class="pt-1.5 border-t border-slate-800/80 mt-1">
+        <div id="lessonPicker" class="flex gap-2 overflow-x-auto no-scrollbar" role="tablist" aria-label="Lessons"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN SCROLLABLE WORKSPACE -->
+  <main id="appMain" class="flex-1 max-w-lg w-full mx-auto px-3 pt-4 pb-28"></main>
+
+  <!-- BOTTOM-SHEET GLOSSARY MODAL -->
+  <div id="glossaryOverlay" class="fixed inset-0 z-50 hidden bg-black/75 flex items-end justify-center" aria-hidden="true">
+    <div id="glossarySheet" class="w-full max-w-lg bg-slate-900 border-t border-slate-700 rounded-t-2xl p-5 pb-8 shadow-2xl transform transition-transform translate-y-full">
+      <div class="w-10 h-1 bg-slate-700 rounded-full mx-auto mb-4"></div>
+      <div class="flex items-start justify-between gap-3 mb-2">
+        <div>
+          <span class="text-xs uppercase tracking-wider text-sky-400 font-bold">Glossary Term</span>
+          <h3 id="glossaryTitle" class="text-lg font-extrabold text-white mt-0.5"></h3>
+        </div>
+        <button id="closeGlossaryBtn" type="button" class="tap-target px-3.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 font-semibold text-sm active:bg-slate-700">
+          Close
+        </button>
+      </div>
+      <p id="glossaryBody" class="text-slate-200 text-[15px] leading-relaxed mt-2"></p>
+    </div>
+  </div>
+
+  <!-- STICKY BOTTOM TAB BAR -->
+  <nav class="fixed bottom-0 inset-x-0 z-40 bg-slate-950/95 backdrop-blur border-t border-slate-800 pb-[env(safe-area-inset-bottom)]" aria-label="Primary Navigation">
+    <div class="max-w-lg mx-auto grid grid-cols-4">
+      <button type="button" data-tab="learn" class="nav-tab tap-target flex flex-col items-center justify-center py-2 text-xs font-bold text-aws">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+        </svg>
+        <span>Learn</span>
+      </button>
+
+      <button type="button" data-tab="compare" class="nav-tab tap-target flex flex-col items-center justify-center py-2 text-xs font-bold text-slate-400">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/>
+        </svg>
+        <span>Compare</span>
+      </button>
+
+      <button type="button" data-tab="quiz" class="nav-tab tap-target flex flex-col items-center justify-center py-2 text-xs font-bold text-slate-400">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+        <span>Quiz</span>
+      </button>
+
+      <button type="button" data-tab="weak" class="nav-tab tap-target relative flex flex-col items-center justify-center py-2 text-xs font-bold text-slate-400">
+        <span id="weakBadge" class="hidden absolute top-1.5 right-4 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[11px] font-extrabold flex items-center justify-center">0</span>
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+        </svg>
+        <span>Weak spots</span>
+      </button>
+    </div>
+  </nav>
+
+  <script src="data/day1.js"></script>
+  <script>
+    // =========================================================================
+    // DAYS DATA — loaded from data/day1.js (window.DAYS)
+    // Returns the loaded day object for state.selectedDay, or null if not loaded.
+    // =========================================================================
+    function courseDay() {
+      return (window.DAYS && window.DAYS[state.selectedDay]) || null;
+    }
+
+    // =========================================================================
+    // STORAGE WRAPPER (localStorage with try/catch + in-memory fallback)
+    // Snapshot format: {id, day, scenario, correctText, takeaway, streak, options}
+    // Clears only after 2 correct retests in a row.
+    // =========================================================================
+    const StorageStore = (() => {
+      let memoryMisses = [];
+      const KEY = "aws_saa_c03_weak_snapshots_v1";
+
+      function readAll() {
+        try {
+          const raw = window.localStorage.getItem(KEY);
+          if (!raw) return [...memoryMisses];
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            memoryMisses = parsed;
+            return [...parsed];
+          }
+        } catch (e) {
+          // Fallback to in-memory
+        }
+        return [...memoryMisses];
+      }
+
+      function writeAll(list) {
+        memoryMisses = [...list];
+        try {
+          window.localStorage.setItem(KEY, JSON.stringify(memoryMisses));
+        } catch (e) {
+          // Safe ignore
+        }
+      }
+
+      function recordMiss(questionObj, dayNum) {
+        if (!questionObj || !questionObj.id) return;
+        const list = readAll();
+        const opts = Array.isArray(questionObj.options)
+          ? questionObj.options.map(o => ({ text: o.text, correct: Boolean(o.correct), why: o.why }))
+          : [];
+        const rightOpt = opts.find(o => o.correct);
+        const snapshot = {
+          id: questionObj.id,
+          day: dayNum || state.selectedDay || 1,
+          scenario: questionObj.scenario || "",
+          correctText: rightOpt ? rightOpt.text : "",
+          takeaway: questionObj.takeaway || "",
+          streak: 0,
+          options: opts
+        };
+        const idx = list.findIndex(item => item.id === questionObj.id);
+        if (idx >= 0) {
+          list[idx] = snapshot;
+        } else {
+          list.push(snapshot);
+        }
+        writeAll(list);
+      }
+
+      function recordRetestResult(questionId, isCorrect) {
+        const list = readAll();
+        const idx = list.findIndex(item => item.id === questionId);
+        if (idx < 0) return { cleared: false, streak: 0 };
+
+        if (isCorrect) {
+          const nextStreak = (list[idx].streak || 0) + 1;
+          if (nextStreak >= 2) {
+            list.splice(idx, 1);
+            writeAll(list);
+            return { cleared: true, streak: 2 };
+          }
+          list[idx] = { ...list[idx], streak: nextStreak };
+          writeAll(list);
+          return { cleared: false, streak: nextStreak };
+        } else {
+          list[idx] = { ...list[idx], streak: 0 };
+          writeAll(list);
+          return { cleared: false, streak: 0 };
+        }
+      }
+
+      return { readAll, recordMiss, recordRetestResult };
+    })();
+
+    // =========================================================================
+    // APPLICATION STATE
+    // =========================================================================
+    const state = {
+      selectedDay: (window.DAYS && Object.keys(window.DAYS).map(Number).sort()[0]) || 1,
+      activeTab: "learn", // learn | compare | quiz | weak
+      selectedLessonId: (window.DAYS && window.DAYS[1]?.lessons?.[0]?.id) || null,
+      beforeAfterState: "BEFORE", // BEFORE | AFTER
+      expandedNodeIds: new Set(),
+      expandedDeeperNodeIds: new Set(),
+      // Branching simulator state
+      branchCurrentNodeId: null,
+      branchVisitedIds: [],
+      branchSelectedPresetId: null,
+      // Compare reveal state
+      revealedCompareIdx: new Set(),
+      // Quiz state
+      quizFilterLessonId: null,
+      quizIndex: 0,
+      quizCompleted: false,
+      retestSingleQuestionId: null,
+      shuffledOptionsMap: {},
+      lockedAnswers: {},
+      retestQuestionsById: {},
+      retestQueueIds: new Set(),
+      copyFeedback: false
+    };
+
+    // =========================================================================
+    // INLINE SVG ICONS AND HELPERS
+    // =========================================================================
+    const ICON_DOWN = `<svg class="w-4 h-4 text-slate-500 inline-block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>`;
+    const ICON_X = `<svg class="w-3.5 h-3.5 text-rose-400 inline-block shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>`;
+    const ICON_OK = `<svg class="w-4 h-4 text-emerald-300 inline-block shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>`;
+
+    function escapeHtml(str) {
+      if (str == null) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function shuffleArray(arr) {
+      const copy = arr.map(item => ({ ...item }));
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    // Highlight glossary terms case-insensitively while keeping displayed text as written
+    function renderWithGlossary(text, glossaryList) {
+      let safe = escapeHtml(text);
+      if (!glossaryList || !glossaryList.length) return safe;
+
+      const sorted = [...glossaryList].sort((a, b) => b.term.length - a.term.length);
+      const tokens = [];
+
+      sorted.forEach((item, idx) => {
+        const escapedTerm = escapeHtml(item.term).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const regex = new RegExp(`\\b(${escapedTerm})\\b`, "gi");
+        safe = safe.replace(regex, (match) => {
+          const placeholder = `__GLOSS_${idx}_${tokens.length}__`;
+          tokens.push({
+            placeholder,
+            html: `<span class="glossary-term" role="button" tabindex="0" data-term="${escapeHtml(item.term)}" data-plain="${escapeHtml(item.plain)}">${match}</span>`
+          });
+          return placeholder;
+        });
+      });
+
+      tokens.forEach(t => {
+        safe = safe.replace(t.placeholder, t.html);
+      });
+      return safe;
+    }
+
+    function getConnectorBadgeClasses(type) {
+      switch (type) {
+        case "ok":
+          return "bg-emerald-950/90 text-emerald-300 border-emerald-700/70";
+        case "risk":
+          return "bg-rose-950/90 text-rose-300 border-rose-700/70";
+        case "warn":
+          return "bg-amber-950/90 text-amber-300 border-amber-700/70";
+        default:
+          return "bg-slate-800 text-slate-300 border-slate-700";
+      }
+    }
+
+    function getStepRingClasses(type) {
+      switch (type) {
+        case "ok":
+          return "bg-emerald-500/20 text-emerald-300 border-emerald-500/40";
+        case "risk":
+          return "bg-rose-500/20 text-rose-300 border-rose-500/40";
+        case "warn":
+          return "bg-amber-500/20 text-amber-300 border-amber-500/40";
+        default:
+          return "bg-sky-500/20 text-sky-300 border-sky-500/40";
+      }
+    }
+
+    function getActiveLesson() {
+      return (courseDay()?.lessons || []).find(l => l.id === state.selectedLessonId) || (courseDay()?.lessons || [])[0];
+    }
+
+    function ensureBranchInit(lesson) {
+      if (!lesson || lesson.type !== "branching") return;
+      const validIds = new Set(lesson.nodes.map(n => n.id));
+      if (!state.branchCurrentNodeId || !validIds.has(state.branchCurrentNodeId)) {
+        const firstId = lesson.nodes[0]?.id || null;
+        state.branchCurrentNodeId = firstId;
+        state.branchVisitedIds = firstId ? [firstId] : [];
+        state.branchSelectedPresetId = null;
+      }
+    }
+
+    function getQuizQuestions() {
+      if (state.retestSingleQuestionId) {
+        const retestQ = state.retestQuestionsById[state.retestSingleQuestionId]
+          || (courseDay()?.quiz || []).find(q => q.id === state.retestSingleQuestionId);
+        return retestQ ? [retestQ] : [];
+      }
+      if (state.quizFilterLessonId) {
+        return (courseDay()?.quiz || []).filter(q => q.lessonId === state.quizFilterLessonId);
+      }
+      return [...(courseDay()?.quiz || [])];
+    }
+
+    function getShuffledOptions(question) {
+      if (!state.shuffledOptionsMap[question.id]) {
+        state.shuffledOptionsMap[question.id] = shuffleArray(question.options || []);
+      }
+      return state.shuffledOptionsMap[question.id];
+    }
+
+    function computeRunningScore(questions) {
+      let score = 0;
+      let answered = 0;
+      questions.forEach(q => {
+        const lockedIdx = state.lockedAnswers[q.id];
+        if (lockedIdx !== undefined) {
+          answered += 1;
+          const opts = getShuffledOptions(q);
+          if (opts[lockedIdx] && opts[lockedIdx].correct) {
+            score += 1;
+          }
+        }
+      });
+      return { score, answered };
+    }
+
+    // Direct DOM accordion toggle without full re-render
+    function toggleAccordionDom(bodyId, chevronId, isOpen) {
+      const bodyEl = document.getElementById(bodyId);
+      const chevEl = document.getElementById(chevronId);
+      if (bodyEl) {
+        bodyEl.classList.toggle("open", isOpen);
+      }
+      if (chevEl) {
+        chevEl.classList.toggle("rotate-180", isOpen);
+      }
+    }
+
+    // =========================================================================
+    // RENDER TOP BAR (PRESERVE STRIP SCROLL & SCROLL ACTIVE CHIP INTO VIEW)
+    // =========================================================================
+    function renderTopBar() {
+      const dayPicker = document.getElementById("dayPicker");
+      const prevDayScroll = dayPicker.scrollLeft;
+      let dayHtml = "";
+      for (let d = 1; d <= 14; d++) {
+        const isSelected = state.selectedDay === d;
+        const isAvailable = window.DAYS && window.DAYS[d] != null;
+        dayHtml += `
+          <button
+            type="button"
+            data-day="${d}"
+            class="tap-target shrink-0 px-3 rounded-lg text-xs font-bold border transition ${
+              isSelected
+                ? "bg-aws text-slate-950 border-aws"
+                : isAvailable
+                  ? "bg-cardbg text-slate-200 border-slate-700 active:bg-slate-800"
+                  : "bg-slate-900/60 text-slate-500 border-slate-800/80"
+            }"
+          >
+            D${d}
+          </button>
+        `;
+      }
+      dayPicker.innerHTML = dayHtml;
+      dayPicker.scrollLeft = prevDayScroll;
+      const activeDayEl = dayPicker.querySelector(`[data-day="${state.selectedDay}"]`);
+      if (activeDayEl && typeof activeDayEl.scrollIntoView === "function") {
+        activeDayEl.scrollIntoView({ behavior: "auto", block: "nearest", inline: "nearest" });
+      }
+
+      const statusLabel = document.getElementById("dayStatusLabel");
+      statusLabel.textContent = courseDay() != null
+        ? `Day ${state.selectedDay} • Ready`
+        : `Day ${state.selectedDay} • View Mode`;
+
+      const lessonWrap = document.getElementById("lessonPickerWrap");
+      const lessonPicker = document.getElementById("lessonPicker");
+      const prevLessonScroll = lessonPicker.scrollLeft;
+
+      if (state.activeTab === "learn" && courseDay() != null) {
+        lessonWrap.classList.remove("hidden");
+        lessonPicker.innerHTML = (courseDay()?.lessons || []).map((lesson, idx) => {
+          const active = lesson.id === state.selectedLessonId;
+          return `
+            <button
+              type="button"
+              data-lesson-id="${escapeHtml(lesson.id)}"
+              class="tap-target shrink-0 px-3.5 py-2 rounded-full text-xs font-semibold border transition ${
+                active
+                  ? "bg-sky-500/20 text-sky-300 border-sky-400"
+                  : "bg-cardbg text-slate-300 border-slate-700 active:bg-slate-800"
+              }"
+            >
+              ${idx + 1}. ${escapeHtml(lesson.title)}
+            </button>
+          `;
+        }).join("");
+        lessonPicker.scrollLeft = prevLessonScroll;
+        const activeLessonEl = lessonPicker.querySelector(`[data-lesson-id="${state.selectedLessonId}"]`);
+        if (activeLessonEl && typeof activeLessonEl.scrollIntoView === "function") {
+          activeLessonEl.scrollIntoView({ behavior: "auto", block: "nearest", inline: "nearest" });
+        }
+      } else {
+        lessonWrap.classList.add("hidden");
+      }
+
+      document.querySelectorAll(".nav-tab").forEach(btn => {
+        const tab = btn.getAttribute("data-tab");
+        if (tab === state.activeTab) {
+          btn.classList.remove("text-slate-400");
+          btn.classList.add("text-aws");
+        } else {
+          btn.classList.remove("text-aws");
+          btn.classList.add("text-slate-400");
+        }
+      });
+
+      const misses = StorageStore.readAll();
+      const badge = document.getElementById("weakBadge");
+      if (misses.length > 0) {
+        badge.textContent = misses.length;
+        badge.classList.remove("hidden");
+      } else {
+        badge.classList.add("hidden");
+      }
+    }
+
+    // =========================================================================
+    // RENDER STEP CARD
+    // =========================================================================
+    function renderNodeCard(node, glossary, options = {}) {
+      const {
+        isCurrentBranch = false,
+        isVisitedBranch = false,
+        showConnector = true,
+        customConnectorLabel = null
+      } = options;
+
+      const isExpanded = state.expandedNodeIds.has(node.id);
+      const isDeeperExpanded = state.expandedDeeperNodeIds.has(node.id);
+      const connectorText = customConnectorLabel !== null ? customConnectorLabel : node.connectorLabel;
+      const bodyId = `node-body-${node.id}`;
+      const chevId = `node-chev-${node.id}`;
+      const deeperBodyId = `deeper-body-${node.id}`;
+      const deeperChevId = `deeper-chev-${node.id}`;
+
+      const borderHighlight = isCurrentBranch
+        ? "border-aws ring-1 ring-aws/50 bg-slate-900"
+        : isVisitedBranch
+          ? "border-sky-600/60 bg-cardbg"
+          : "border-slate-800 bg-cardbg";
+
+      const deeperHtml = node.deeper ? `
+        <div class="border border-slate-800 rounded-lg bg-slate-900/90 overflow-hidden">
+          <button
+            type="button"
+            data-toggle-deeper="${escapeHtml(node.id)}"
+            data-deeper-body="${escapeHtml(deeperBodyId)}"
+            data-deeper-chev="${escapeHtml(deeperChevId)}"
+            aria-expanded="${isDeeperExpanded}"
+            class="tap-target w-full px-3 py-2.5 flex items-center justify-between text-left text-xs font-bold uppercase tracking-wider text-aws active:bg-slate-800"
+          >
+            <span>Go deeper</span>
+            <svg id="${escapeHtml(deeperChevId)}" class="w-4 h-4 text-aws transition-transform ${isDeeperExpanded ? "rotate-180" : ""}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </button>
+          <div id="${escapeHtml(deeperBodyId)}" class="accordion-body ${isDeeperExpanded ? "open" : ""}">
+            <div class="accordion-inner">
+              <div class="px-3 pb-3 pt-1 border-t border-slate-800/80 text-sm text-slate-200">
+                ${renderWithGlossary(node.deeper, glossary)}
+              </div>
+            </div>
+          </div>
+        </div>
+      ` : "";
+
+      return `
+        <div class="w-full">
+          <div class="rounded-xl border ${borderHighlight} overflow-hidden transition">
+            <button
+              type="button"
+              data-toggle-node="${escapeHtml(node.id)}"
+              data-node-body="${escapeHtml(bodyId)}"
+              data-node-chev="${escapeHtml(chevId)}"
+              aria-expanded="${isExpanded}"
+              class="tap-target w-full text-left px-3.5 py-3 flex items-center gap-3 active:bg-cardhover"
+            >
+              <span class="shrink-0 w-7 h-7 rounded-full border text-xs font-bold flex items-center justify-center ${getStepRingClasses(node.connectorType)}">
+                ${escapeHtml(node.step)}
+              </span>
+              <div class="flex-1 min-w-0">
+                <div class="font-bold text-slate-100 text-[15px] leading-snug">
+                  ${escapeHtml(node.title)}
+                </div>
+                <div class="text-slate-300 text-sm mt-0.5 leading-snug">
+                  ${renderWithGlossary(node.plainAction, glossary)}
+                </div>
+              </div>
+              <svg id="${escapeHtml(chevId)}" class="w-5 h-5 text-slate-400 shrink-0 transition-transform ${isExpanded ? "rotate-180" : ""}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+              </svg>
+            </button>
+
+            <div id="${escapeHtml(bodyId)}" class="accordion-body ${isExpanded ? "open" : ""}">
+              <div class="accordion-inner">
+                <div class="px-3.5 pb-4 pt-2 border-t border-slate-800/90 space-y-2.5 text-sm">
+                  <div class="bg-slate-900/90 rounded-lg p-3 border border-slate-800">
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-sky-400 mb-1">In Plain English</div>
+                    <p class="text-slate-200">${renderWithGlossary(node.simple, glossary)}</p>
+                  </div>
+
+                  <div class="bg-slate-900/90 rounded-lg p-3 border border-slate-800">
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-purple-400 mb-1">Real-World Analogy</div>
+                    <p class="text-slate-200">${renderWithGlossary(node.analogy, glossary)}</p>
+                  </div>
+
+                  <div class="bg-slate-900/90 rounded-lg p-3 border border-slate-800">
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">AWS Example</div>
+                    <p class="text-slate-200">${renderWithGlossary(node.example, glossary)}</p>
+                  </div>
+
+                  <div class="bg-emerald-950/40 rounded-lg p-3 border border-emerald-800/50">
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-400 mb-1">Exam Tip</div>
+                    <p class="text-emerald-100">${renderWithGlossary(node.examTip, glossary)}</p>
+                  </div>
+
+                  <div class="bg-rose-950/40 rounded-lg p-3 border border-rose-800/50">
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-rose-400 mb-1">Common Exam Trap</div>
+                    <p class="text-rose-100">${renderWithGlossary(node.trap, glossary)}</p>
+                  </div>
+
+                  ${deeperHtml}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          ${showConnector && connectorText ? `
+            <div class="flex flex-col items-center py-1.5">
+              <div class="w-0.5 h-3 bg-slate-700"></div>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-medium border ${getConnectorBadgeClasses(node.connectorType)}">
+                ${escapeHtml(connectorText)}
+              </span>
+              <div class="flex flex-col items-center">
+                <div class="w-0.5 h-2.5 bg-slate-700"></div>
+                <svg class="w-3.5 h-3.5 text-slate-500 -mt-1" fill="currentColor" viewBox="0 0 20 20">
+                  <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/>
+                </svg>
+              </div>
+            </div>
+          ` : ""}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // RENDER BRANCHING FLOW
+    // =========================================================================
+    function renderBranchingFlow(lesson) {
+      ensureBranchInit(lesson);
+      const nodeMap = {};
+      lesson.nodes.forEach(n => { nodeMap[n.id] = n; });
+
+      const currentNode = nodeMap[state.branchCurrentNodeId] || lesson.nodes[0];
+      const presets = Array.isArray(lesson.presets) ? lesson.presets : [];
+
+      let statusBannerHtml = "";
+      if (currentNode) {
+        const isTerminal = !currentNode.branches || currentNode.branches.length === 0;
+        const outcome = isTerminal ? currentNode.outcome : null;
+
+        let badgeClass = "bg-sky-950/70 border-sky-700/60 text-sky-200";
+        let stateTag = `STEP ${currentNode.step}`;
+        if (outcome === "DENY") {
+          badgeClass = "bg-rose-950/80 border-rose-600 text-rose-200";
+          stateTag = "RESULT: DENY";
+        } else if (outcome === "ALLOW") {
+          badgeClass = "bg-emerald-950/80 border-emerald-600 text-emerald-200";
+          stateTag = "RESULT: ALLOW";
+        }
+
+        statusBannerHtml = `
+          <div class="rounded-xl border p-3.5 mb-3 ${badgeClass}">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="text-[11px] font-extrabold uppercase tracking-wider">${escapeHtml(stateTag)}</span>
+              ${state.branchVisitedIds.length > 1 ? `
+                <button type="button" id="resetBranchBtn" class="tap-target px-2.5 py-1 rounded-lg bg-slate-900/80 border border-slate-700 text-xs font-semibold text-slate-200 active:bg-slate-800">
+                  Reset Flow
+                </button>
+              ` : ""}
+            </div>
+            <div class="font-bold text-base text-white">${escapeHtml(currentNode.title)}</div>
+            <p class="text-sm mt-0.5 opacity-95">${escapeHtml(currentNode.plainAction)}</p>
+          </div>
+        `;
+      }
+
+      const presetHtml = presets.length ? `
+        <div class="bg-cardbg border border-slate-800 rounded-xl p-3.5 mb-4">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-aws">Run a request</span>
+            <span class="text-xs text-slate-400">Tap a preset</span>
+          </div>
+          <div class="flex flex-col gap-2">
+            ${presets.map(p => {
+              const active = state.branchSelectedPresetId === p.id;
+              return `
+                <button
+                  type="button"
+                  data-run-preset="${escapeHtml(p.id)}"
+                  class="tap-target w-full text-left px-3 py-2.5 rounded-lg border text-sm transition ${
+                    active
+                      ? "bg-awsdim/60 border-aws text-amber-100"
+                      : "bg-slate-900/90 border-slate-800 text-slate-200 active:bg-slate-800"
+                  }"
+                >
+                  <div class="font-semibold">${escapeHtml(p.label)}</div>
+                  <div class="text-xs text-slate-400 mt-0.5">${escapeHtml(p.description)}</div>
+                </button>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      ` : "";
+
+      let pathHtml = "";
+      state.branchVisitedIds.forEach((nodeId, idx) => {
+        const node = nodeMap[nodeId];
+        if (!node) return;
+        const isLastInPath = idx === state.branchVisitedIds.length - 1;
+        const nextNodeId = state.branchVisitedIds[idx + 1];
+
+        let chosenBranchLabel = null;
+        if (!isLastInPath && node.branches) {
+          const taken = node.branches.find(b => b.toNodeId === nextNodeId);
+          if (taken) chosenBranchLabel = taken.label;
+        }
+
+        pathHtml += renderNodeCard(node, lesson.glossary, {
+          isCurrentBranch: isLastInPath,
+          isVisitedBranch: !isLastInPath,
+          showConnector: !isLastInPath,
+          customConnectorLabel: chosenBranchLabel
+        });
+
+        if (isLastInPath && node.branches && node.branches.length > 0) {
+          pathHtml += `
+            <div class="my-2 pl-3 border-l-2 border-aws/70 space-y-2">
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Next Step / Branch:</div>
+              <div class="grid grid-cols-1 gap-2">
+                ${node.branches.map(br => `
+                  <button
+                    type="button"
+                    data-branch-to="${escapeHtml(br.toNodeId)}"
+                    class="tap-target w-full flex items-center justify-between gap-2 px-3.5 py-3 rounded-xl bg-slate-900 border border-slate-700 text-left text-sm font-semibold text-slate-100 active:bg-slate-800"
+                  >
+                    <span>${escapeHtml(br.label)}</span>
+                    <span class="text-xs text-sky-400 font-semibold">Go</span>
+                  </button>
+                `).join("")}
+              </div>
+            </div>
+          `;
+        }
+
+        if (isLastInPath && (!node.branches || node.branches.length === 0) && node.outcome) {
+          const isDeny = node.outcome === "DENY";
+          pathHtml += `
+            <div class="mt-3 flex items-center justify-center">
+              <span class="px-4 py-1.5 rounded-full text-xs font-extrabold tracking-wider uppercase border ${
+                isDeny
+                  ? "bg-rose-950 text-rose-300 border-rose-600"
+                  : "bg-emerald-950 text-emerald-300 border-emerald-600"
+              }">
+                ${escapeHtml(node.outcome)}
+              </span>
+            </div>
+          `;
+        }
+      });
+
+      return `
+        ${presetHtml}
+        ${statusBannerHtml}
+        <div class="space-y-0.5">
+          ${pathHtml}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // RENDER LEARN TAB
+    // =========================================================================
+    function renderLearnTab() {
+      const lesson = getActiveLesson();
+      if (!lesson) return `<p class="text-slate-400">No lesson found.</p>`;
+
+      const storyHtml = `
+        <section class="bg-cardbg border border-slate-800 rounded-2xl p-4 mb-4">
+          <div class="text-xs font-bold uppercase tracking-wider text-aws mb-1">Lesson Overview</div>
+          <h1 class="text-lg font-extrabold text-white mb-2">${escapeHtml(lesson.title)}</h1>
+          <p class="text-slate-200 text-[15px] leading-relaxed mb-3">
+            ${renderWithGlossary(lesson.story, lesson.glossary)}
+          </p>
+          <div class="bg-slate-900/90 border-l-4 border-sky-400 rounded-r-xl p-3 text-sm text-slate-200">
+            <span class="font-bold text-sky-300">Analogy: </span>
+            ${renderWithGlossary(lesson.analogy, lesson.glossary)}
+          </div>
+          <div class="mt-2.5 text-xs text-slate-400">
+            Tap any <span class="glossary-term" role="button" tabindex="0" data-term="Glossary Term" data-plain="Tap any underlined term to open a quick plain-English definition.">underlined term</span> for a definition, or tap a step card to expand.
+          </div>
+        </section>
+      `;
+
+      let toggleHtml = "";
+      let flowHtml = "";
+
+      if (lesson.type === "beforeAfter" && lesson.states && lesson.states.BEFORE && lesson.states.AFTER) {
+        const activeMode = state.beforeAfterState === "AFTER" ? "AFTER" : "BEFORE";
+        const stateObj = lesson.states[activeMode];
+
+        toggleHtml = `
+          <section class="mb-4">
+            <div class="grid grid-cols-2 gap-2 bg-slate-900 p-1.5 rounded-xl border border-slate-800">
+              <button
+                type="button"
+                data-ba-mode="BEFORE"
+                class="tap-target rounded-lg font-bold text-sm transition ${
+                  activeMode === "BEFORE"
+                    ? "bg-rose-600 text-white shadow"
+                    : "text-slate-400 active:bg-slate-800"
+                }"
+              >
+                BEFORE
+              </button>
+              <button
+                type="button"
+                data-ba-mode="AFTER"
+                class="tap-target rounded-lg font-bold text-sm transition ${
+                  activeMode === "AFTER"
+                    ? "bg-emerald-600 text-white shadow"
+                    : "text-slate-400 active:bg-slate-800"
+                }"
+              >
+                AFTER
+              </button>
+            </div>
+            <div class="mt-2.5 px-3.5 py-2.5 rounded-xl border text-sm ${
+              activeMode === "BEFORE"
+                ? "bg-rose-950/30 border-rose-800/60 text-rose-200"
+                : "bg-emerald-950/30 border-emerald-800/60 text-emerald-200"
+            }">
+              ${renderWithGlossary(stateObj.summary, lesson.glossary)}
+            </div>
+          </section>
+        `;
+
+        const nodes = stateObj.nodes || [];
+        flowHtml = nodes.map((node, idx) =>
+          renderNodeCard(node, lesson.glossary, { showConnector: idx < nodes.length - 1 })
+        ).join("");
+      } else if (lesson.type === "branching") {
+        flowHtml = renderBranchingFlow(lesson);
+      } else {
+        const nodes = lesson.nodes || [];
+        flowHtml = nodes.map((node, idx) =>
+          renderNodeCard(node, lesson.glossary, { showConnector: idx < nodes.length - 1 })
+        ).join("");
+      }
+
+      const pickCardsHtml = (lesson.pickXoverY || []).map(item => `
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 space-y-1.5">
+          <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Need</div>
+          <div class="text-sm text-slate-200 font-medium">${renderWithGlossary(item.need, lesson.glossary)}</div>
+          <div class="text-xs font-bold uppercase tracking-wider text-emerald-400 pt-1">Pick</div>
+          <div class="text-sm font-bold text-emerald-200">${renderWithGlossary(item.pick, lesson.glossary)}</div>
+          <div class="text-xs font-bold uppercase tracking-wider text-sky-400 pt-1">Why</div>
+          <div class="text-sm text-slate-300">${renderWithGlossary(item.why, lesson.glossary)}</div>
+        </div>
+      `).join("");
+
+      const endSectionHtml = `
+        <section class="mt-6 bg-cardbg border border-slate-800 rounded-2xl p-4">
+          <div class="flex items-center gap-2 mb-3">
+            <span class="px-2 py-0.5 rounded bg-awsdim text-aws text-xs font-extrabold uppercase">Quick Choice</span>
+            <h2 class="font-bold text-base text-white">Pick X over Y</h2>
+          </div>
+          <div class="space-y-3 mb-4">
+            ${pickCardsHtml}
+          </div>
+          <button
+            type="button"
+            data-test-lesson="${escapeHtml(lesson.id)}"
+            class="tap-target w-full py-3.5 px-4 rounded-xl bg-aws text-slate-950 font-extrabold text-base shadow-lg active:opacity-90"
+          >
+            Test me on this lesson
+          </button>
+        </section>
+      `;
+
+      return `
+        ${storyHtml}
+        ${toggleHtml}
+        <section aria-label="Lesson Flowchart">${flowHtml}</section>
+        ${endSectionHtml}
+      `;
+    }
+
+    // =========================================================================
+    // RENDER COMPARE TAB
+    // =========================================================================
+    function renderCompareTab() {
+      const items = courseDay()?.compare || [];
+      if (!items.length) {
+        return `<div class="bg-cardbg border border-slate-800 rounded-2xl p-5 text-slate-300">No comparison cards available for this day yet.</div>`;
+      }
+
+      const cardsHtml = items.map((item, idx) => {
+        const isRevealed = state.revealedCompareIdx.has(idx);
+        const bodyId = `compare-body-${idx}`;
+        const chevId = `compare-chev-${idx}`;
+        return `
+          <article class="bg-cardbg border border-slate-800 rounded-2xl overflow-hidden">
+            <div class="p-4 space-y-3">
+              <div>
+                <span class="inline-block px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[11px] font-bold uppercase tracking-wider">Need</span>
+                <p class="text-slate-100 font-semibold text-[15px] mt-1">${escapeHtml(item.need)}</p>
+              </div>
+
+              <div class="flex items-center justify-center py-0.5">
+                ${ICON_DOWN}
+              </div>
+
+              <div class="bg-emerald-950/40 border border-emerald-800/60 rounded-xl p-3">
+                <span class="inline-block text-emerald-400 text-[11px] font-extrabold uppercase tracking-wider">Pick</span>
+                <p class="text-emerald-200 font-bold text-base mt-0.5">${escapeHtml(item.pick)}</p>
+              </div>
+
+              <div>
+                <span class="inline-block text-sky-400 text-[11px] font-extrabold uppercase tracking-wider">Why</span>
+                <p class="text-slate-200 text-sm mt-0.5">${escapeHtml(item.why)}</p>
+              </div>
+            </div>
+
+            <div class="border-t border-slate-800">
+              <button
+                type="button"
+                data-toggle-compare="${idx}"
+                data-compare-body="${escapeHtml(bodyId)}"
+                data-compare-chev="${escapeHtml(chevId)}"
+                aria-expanded="${isRevealed}"
+                class="tap-target w-full px-4 py-3 flex items-center justify-between text-left text-sm font-semibold text-amber-300 bg-slate-900/60 active:bg-slate-800"
+              >
+                <span>Why other options are wrong</span>
+                <svg id="${escapeHtml(chevId)}" class="w-4 h-4 transition-transform ${isRevealed ? "rotate-180" : ""}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                </svg>
+              </button>
+
+              <div id="${escapeHtml(bodyId)}" class="accordion-body ${isRevealed ? "open" : ""}">
+                <div class="accordion-inner">
+                  <div class="p-4 pt-2 space-y-2.5 bg-slate-950/60">
+                    ${(item.wrongOptions || []).map(wo => `
+                      <div class="rounded-xl bg-rose-950/30 border border-rose-900/60 p-3">
+                        <div class="font-bold text-rose-300 text-sm flex items-center gap-1.5">${ICON_X}<span>${escapeHtml(wo.name)}</span></div>
+                        <p class="text-slate-300 text-sm mt-1">${escapeHtml(wo.whyWrong)}</p>
+                      </div>
+                    `).join("")}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("");
+
+      return `
+        <div class="mb-3">
+          <h1 class="text-lg font-extrabold text-white">Compare Options</h1>
+          <p class="text-sm text-slate-400">Match the requirement to the right choice, then inspect why alternatives fail.</p>
+        </div>
+        <div class="space-y-4">
+          ${cardsHtml}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // RENDER QUIZ TAB
+    // =========================================================================
+    function renderQuizTab() {
+      const questions = getQuizQuestions();
+      if (!questions.length) {
+        const emptyMsg = state.quizFilterLessonId ? "No questions yet" : "No quiz questions available.";
+        return `
+          <div class="bg-cardbg border border-slate-800 rounded-2xl p-5 text-center space-y-3">
+            <p class="text-slate-300 font-semibold">${escapeHtml(emptyMsg)}</p>
+            ${state.quizFilterLessonId ? `
+              <button type="button" id="clearQuizFilterBtn" class="tap-target px-4 py-2.5 rounded-xl bg-slate-800 text-slate-100 font-bold text-sm border border-slate-700">
+                Show All (${(courseDay()?.quiz || []).length})
+              </button>
+            ` : ""}
+          </div>
+        `;
+      }
+
+      const { score, answered } = computeRunningScore(questions);
+
+      const filterBanner = state.quizFilterLessonId ? `
+        <div class="flex items-center justify-between bg-sky-950/60 border border-sky-800 rounded-xl px-3.5 py-2 mb-3 text-xs">
+          <span class="text-sky-200 font-semibold">Filtered by lesson</span>
+          <button type="button" id="clearQuizFilterBtn" class="tap-target px-2.5 py-1 rounded bg-slate-900 text-slate-200 font-bold">
+            Show All (${(courseDay()?.quiz || []).length})
+          </button>
+        </div>
+      ` : "";
+
+      const scoreBarHtml = `
+        <div class="flex items-center justify-between bg-slate-900/90 border border-slate-800 rounded-xl px-3.5 py-2.5 mb-3">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">
+            ${state.quizCompleted ? "Quiz Results" : `Question ${Math.min(state.quizIndex + 1, questions.length)} of ${questions.length}`}
+          </span>
+          <span class="text-xs font-extrabold text-aws">
+            Score: ${score} / ${questions.length} (${answered} answered)
+          </span>
+        </div>
+      `;
+
+      if (state.quizCompleted) {
+        const missedInSet = questions.filter(q => {
+          const lockedIdx = state.lockedAnswers[q.id];
+          if (lockedIdx === undefined) return true;
+          const opts = getShuffledOptions(q);
+          return !(opts[lockedIdx] && opts[lockedIdx].correct);
+        });
+
+        return `
+          ${filterBanner}
+          ${scoreBarHtml}
+          <section class="bg-cardbg border border-slate-800 rounded-2xl p-5 space-y-4">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-aws">Final Score</span>
+              <h1 class="text-xl font-extrabold text-white mt-1">
+                ${score} / ${questions.length}
+              </h1>
+              <p class="text-sm text-slate-300 mt-1">
+                ${missedInSet.length === 0
+                  ? "Every question in this quiz set was answered correctly."
+                  : `${missedInSet.length} missed or unanswered question${missedInSet.length === 1 ? "" : "s"} saved to Weak spots.`}
+              </p>
+            </div>
+
+            ${missedInSet.length > 0 ? `
+              <div class="space-y-3 pt-2 border-t border-slate-800">
+                <div class="text-xs font-bold uppercase tracking-wider text-rose-400">Missed Questions</div>
+                ${missedInSet.map(q => {
+                  const rightOpt = (q.options || []).find(o => o.correct);
+                  return `
+                    <div class="bg-slate-900/90 border border-rose-900/60 rounded-xl p-3.5 space-y-1.5">
+                      <p class="text-sm font-semibold text-slate-100">${escapeHtml(q.scenario)}</p>
+                      <p class="text-xs text-emerald-300 font-bold">Correct: ${escapeHtml(rightOpt ? rightOpt.text : "")}</p>
+                      <p class="text-xs text-slate-300">${escapeHtml(q.takeaway)}</p>
+                    </div>
+                  `;
+                }).join("")}
+              </div>
+            ` : ""}
+
+            <div class="grid grid-cols-2 gap-2.5 pt-2">
+              <button
+                type="button"
+                id="restartQuizBtn"
+                class="tap-target py-3 px-4 rounded-xl bg-aws text-slate-950 font-extrabold text-sm"
+              >
+                Restart Quiz
+              </button>
+              <button
+                type="button"
+                id="goWeakFromResultsBtn"
+                class="tap-target py-3 px-4 rounded-xl bg-slate-800 text-slate-100 font-bold text-sm border border-slate-700"
+              >
+                View Weak Spots
+              </button>
+            </div>
+          </section>
+        `;
+      }
+
+      if (state.quizIndex >= questions.length) state.quizIndex = questions.length - 1;
+      if (state.quizIndex < 0) state.quizIndex = 0;
+
+      const question = questions[state.quizIndex];
+      const options = getShuffledOptions(question);
+      const lockedIdx = state.lockedAnswers[question.id];
+      const isLocked = lockedIdx !== undefined;
+      const isLastQuestion = state.quizIndex === questions.length - 1;
+      const isFirstQuestion = state.quizIndex === 0;
+      const letters = ["A", "B", "C", "D", "E"];
+
+      const optionsHtml = options.map((opt, idx) => {
+        let cardClass = "bg-cardbg border-slate-700 text-slate-100 active:bg-cardhover";
+        let badgeClass = "bg-slate-800 text-slate-300 border-slate-700";
+        let statusTag = "";
+
+        if (isLocked) {
+          if (opt.correct) {
+            cardClass = "bg-emerald-950/60 border-emerald-500 text-emerald-100";
+            badgeClass = "bg-emerald-500 text-slate-950 border-emerald-400";
+            statusTag = `<span class="text-xs font-extrabold uppercase text-emerald-300">Correct Answer</span>`;
+          } else if (idx === lockedIdx) {
+            cardClass = "bg-rose-950/60 border-rose-500 text-rose-100";
+            badgeClass = "bg-rose-500 text-white border-rose-400";
+            statusTag = `<span class="text-xs font-extrabold uppercase text-rose-300">Your Pick</span>`;
+          } else {
+            cardClass = "bg-slate-900/70 border-slate-800 text-slate-400 opacity-85";
+          }
+        }
+
+        return `
+          <button
+            type="button"
+            data-quiz-opt="${idx}"
+            ${isLocked ? "disabled" : ""}
+            class="tap-target w-full text-left p-3.5 rounded-xl border transition flex items-start gap-3 ${cardClass}"
+          >
+            <span class="shrink-0 w-7 h-7 rounded-lg border text-xs font-extrabold flex items-center justify-center mt-0.5 ${badgeClass}">
+              ${letters[idx] || idx + 1}
+            </span>
+            <div class="flex-1 min-w-0">
+              ${statusTag ? `<div class="mb-1">${statusTag}</div>` : ""}
+              <div class="text-[15px] leading-snug font-medium">${escapeHtml(opt.text)}</div>
+            </div>
+          </button>
+        `;
+      }).join("");
+
+      let breakdownHtml = "";
+      if (isLocked) {
+        const chosenOpt = options[lockedIdx];
+        const gotItRight = Boolean(chosenOpt && chosenOpt.correct);
+        const isRetestMode = state.retestQueueIds.has(question.id);
+        const storedSnap = StorageStore.readAll().find(m => m.id === question.id);
+
+        let statusBadge = gotItRight ? "Correct" : "Saved to Weak Spots";
+        if (isRetestMode && gotItRight) {
+          statusBadge = storedSnap ? `Retest Streak: ${storedSnap.streak}/2` : "Cleared (2/2 Streak)";
+        } else if (isRetestMode && !gotItRight) {
+          statusBadge = "Retest Streak Reset: 0/2";
+        }
+
+        breakdownHtml = `
+          <div class="mt-4 bg-cardbg border border-slate-800 rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2.5 py-1 rounded-lg text-xs font-extrabold uppercase ${
+                gotItRight
+                  ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                  : "bg-rose-500/20 text-rose-300 border border-rose-500/40"
+              }">
+                ${escapeHtml(statusBadge)}
+              </span>
+              <span class="text-xs text-slate-400">Answer locked</span>
+            </div>
+
+            <div class="space-y-2">
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Option Breakdown</div>
+              ${options.map((opt, idx) => `
+                <div class="p-3 rounded-xl border text-sm ${
+                  opt.correct
+                    ? "bg-emerald-950/35 border-emerald-800/70 text-emerald-100"
+                    : "bg-slate-900/90 border-slate-800 text-slate-300"
+                }">
+                  <div class="font-bold mb-0.5 ${opt.correct ? "text-emerald-300" : "text-rose-300"}">
+                    ${letters[idx]}. ${opt.correct ? "Why right:" : "Why wrong:"}
+                  </div>
+                  <p>${escapeHtml(opt.why)}</p>
+                </div>
+              `).join("")}
+            </div>
+
+            <div class="bg-awsdim/50 border border-aws/50 rounded-xl p-3.5">
+              <div class="text-xs font-extrabold uppercase tracking-wider text-aws mb-1">Exam Takeaway</div>
+              <p class="text-sm text-amber-100">${escapeHtml(question.takeaway)}</p>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        ${filterBanner}
+        ${scoreBarHtml}
+
+        <section class="bg-cardbg border border-slate-800 rounded-2xl p-4 mb-3">
+          <div class="text-xs font-bold uppercase tracking-wider text-sky-400 mb-1.5">Scenario</div>
+          <p class="text-slate-100 text-[15px] leading-relaxed font-medium">
+            ${escapeHtml(question.scenario)}
+          </p>
+        </section>
+
+        <section class="space-y-2.5" aria-label="Answer Options">
+          ${optionsHtml}
+        </section>
+
+        ${breakdownHtml}
+
+        <div class="grid grid-cols-2 gap-2.5 mt-4">
+          <button
+            type="button"
+            id="prevQuestionBtn"
+            ${isFirstQuestion ? "disabled" : ""}
+            class="tap-target py-3 px-4 rounded-xl bg-slate-900 border border-slate-700 text-slate-200 font-bold text-sm ${
+              isFirstQuestion ? "opacity-40" : "active:bg-slate-800"
+            }"
+          >
+            Previous
+          </button>
+          <button
+            type="button"
+            id="nextQuestionBtn"
+            class="tap-target py-3 px-4 rounded-xl font-bold text-sm ${
+              isLastQuestion
+                ? "bg-aws text-slate-950 font-extrabold active:opacity-90"
+                : "bg-sky-600 text-white active:bg-sky-500"
+            }"
+          >
+            ${isLastQuestion ? "See Results" : "Next"}
+          </button>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // RENDER WEAK SPOTS TAB
+    // =========================================================================
+    function renderWeakSpotsTab() {
+      const snapshots = StorageStore.readAll();
+
+      if (!snapshots.length) {
+        return `
+          <div class="bg-cardbg border border-slate-800 rounded-2xl p-6 text-center space-y-3">
+            <div class="w-12 h-12 rounded-full bg-emerald-500/20 text-emerald-300 mx-auto flex items-center justify-center">
+              ${ICON_OK}
+            </div>
+            <h1 class="text-lg font-extrabold text-white">No Weak Spots</h1>
+            <p class="text-sm text-slate-400">
+              Missed or unanswered quiz questions appear here. Two correct retests in a row clear an item.
+            </p>
+            <button
+              type="button"
+              id="goQuizBtn"
+              class="tap-target mt-2 px-5 py-3 rounded-xl bg-aws text-slate-950 font-extrabold text-sm"
+            >
+              Go to Quiz
+            </button>
+          </div>
+        `;
+      }
+
+      const listHtml = snapshots.map(snap => {
+        const streak = snap.streak || 0;
+        return `
+          <article class="bg-cardbg border border-slate-800 rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[11px] font-bold uppercase">
+                  Day ${escapeHtml(snap.day)}
+                </span>
+                <span class="px-2 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-800/60 text-[11px] font-bold">
+                  Streak: ${streak}/2
+                </span>
+              </div>
+              <button
+                type="button"
+                data-retest-id="${escapeHtml(snap.id)}"
+                class="tap-target px-3.5 py-1.5 rounded-lg bg-aws text-slate-950 font-extrabold text-xs active:opacity-90"
+              >
+                Retest
+              </button>
+            </div>
+
+            <p class="text-sm text-slate-100 font-medium leading-snug">
+              ${escapeHtml(snap.scenario)}
+            </p>
+
+            ${snap.correctText ? `
+              <div class="text-xs text-emerald-300 font-semibold">
+                Answer: ${escapeHtml(snap.correctText)}
+              </div>
+            ` : ""}
+
+            ${snap.takeaway ? `
+              <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 text-xs">
+                <span class="font-bold text-sky-300">Takeaway: </span>
+                <span class="text-slate-200">${escapeHtml(snap.takeaway)}</span>
+              </div>
+            ` : ""}
+          </article>
+        `;
+      }).join("");
+
+      return `
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div>
+            <h1 class="text-lg font-extrabold text-white">Weak Spots (${snapshots.length})</h1>
+            <p class="text-xs text-slate-400">Two correct retests in a row clear each item.</p>
+          </div>
+          <button
+            type="button"
+            id="copyForClaudeBtn"
+            class="tap-target px-3.5 py-2 rounded-xl bg-sky-600 text-white font-bold text-xs active:bg-sky-500"
+          >
+            ${state.copyFeedback ? "Copied!" : "Copy for Claude"}
+          </button>
+        </div>
+
+        <div class="space-y-3">
+          ${listHtml}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // MASTER RENDER
+    // =========================================================================
+    function render() {
+      renderTopBar();
+      const main = document.getElementById("appMain");
+
+      if (courseDay() == null && state.activeTab !== "weak") {
+        const loadedDays = window.DAYS ? Object.keys(window.DAYS).map(Number).sort() : [];
+        const firstLoaded = loadedDays[0] || 1;
+        main.innerHTML = `
+          <div class="bg-cardbg border border-slate-800 rounded-2xl p-6 text-center space-y-3 mt-4">
+            <div class="inline-block px-3 py-1 rounded-full bg-slate-800 text-slate-300 text-xs font-bold">
+              Day ${state.selectedDay}
+            </div>
+            <h2 class="text-lg font-extrabold text-white">Day ${state.selectedDay} Not Loaded</h2>
+            <p class="text-sm text-slate-400">
+              Day ${state.selectedDay} data is not yet available. Stored Weak spots remain accessible and retestable.
+            </p>
+            <button
+              type="button"
+              data-day="${firstLoaded}"
+              class="tap-target px-5 py-3 rounded-xl bg-aws text-slate-950 font-extrabold text-sm"
+            >
+              Go to Day ${firstLoaded}
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      if (state.activeTab === "learn") {
+        main.innerHTML = renderLearnTab();
+      } else if (state.activeTab === "compare") {
+        main.innerHTML = renderCompareTab();
+      } else if (state.activeTab === "quiz") {
+        main.innerHTML = renderQuizTab();
+      } else if (state.activeTab === "weak") {
+        main.innerHTML = renderWeakSpotsTab();
+      }
+    }
+
+    // =========================================================================
+    // EVENT DELEGATION
+    // =========================================================================
+    document.addEventListener("click", (e) => {
+      // 1. Glossary term click
+      const glossEl = e.target.closest(".glossary-term");
+      if (glossEl) {
+        e.stopPropagation();
+        openGlossary(
+          glossEl.getAttribute("data-term"),
+          glossEl.getAttribute("data-plain")
+        );
+        return;
+      }
+
+      // 2. Close glossary sheet
+      if (e.target.id === "closeGlossaryBtn" || e.target.id === "glossaryOverlay") {
+        closeGlossary();
+        return;
+      }
+
+      // 3. Bottom Tab Bar
+      const navBtn = e.target.closest(".nav-tab");
+      if (navBtn) {
+        state.activeTab = navBtn.getAttribute("data-tab");
+        render();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+
+      // 4. Day Picker
+      const dayBtn = e.target.closest("[data-day]");
+      if (dayBtn) {
+        state.selectedDay = Number(dayBtn.getAttribute("data-day"));
+        render();
+        return;
+      }
+
+      // 5. Lesson Picker
+      const lessonBtn = e.target.closest("[data-lesson-id]");
+      if (lessonBtn) {
+        state.selectedLessonId = lessonBtn.getAttribute("data-lesson-id");
+        state.expandedNodeIds.clear();
+        state.expandedDeeperNodeIds.clear();
+        state.branchCurrentNodeId = null;
+        state.branchVisitedIds = [];
+        state.branchSelectedPresetId = null;
+        render();
+        return;
+      }
+
+      // 6. BEFORE / AFTER Toggle
+      const baBtn = e.target.closest("[data-ba-mode]");
+      if (baBtn) {
+        state.beforeAfterState = baBtn.getAttribute("data-ba-mode");
+        state.expandedNodeIds.clear();
+        state.expandedDeeperNodeIds.clear();
+        render();
+        return;
+      }
+
+      // 7. Accordion Node Expand/Collapse (Direct class toggle, no full re-render)
+      const nodeToggle = e.target.closest("[data-toggle-node]");
+      if (nodeToggle) {
+        const id = nodeToggle.getAttribute("data-toggle-node");
+        const bodyId = nodeToggle.getAttribute("data-node-body");
+        const chevId = nodeToggle.getAttribute("data-node-chev");
+        const nextOpen = !state.expandedNodeIds.has(id);
+        if (nextOpen) {
+          state.expandedNodeIds.add(id);
+        } else {
+          state.expandedNodeIds.delete(id);
+        }
+        nodeToggle.setAttribute("aria-expanded", String(nextOpen));
+        toggleAccordionDom(bodyId, chevId, nextOpen);
+        return;
+      }
+
+      // 7b. "Go deeper" Accordion Expand/Collapse (Direct class toggle, no full re-render)
+      const deeperToggle = e.target.closest("[data-toggle-deeper]");
+      if (deeperToggle) {
+        const id = deeperToggle.getAttribute("data-toggle-deeper");
+        const bodyId = deeperToggle.getAttribute("data-deeper-body");
+        const chevId = deeperToggle.getAttribute("data-deeper-chev");
+        const nextOpen = !state.expandedDeeperNodeIds.has(id);
+        if (nextOpen) {
+          state.expandedDeeperNodeIds.add(id);
+        } else {
+          state.expandedDeeperNodeIds.delete(id);
+        }
+        deeperToggle.setAttribute("aria-expanded", String(nextOpen));
+        toggleAccordionDom(bodyId, chevId, nextOpen);
+        return;
+      }
+
+      // 8. Branching Decision Choice
+      const branchBtn = e.target.closest("[data-branch-to]");
+      if (branchBtn) {
+        const nextId = branchBtn.getAttribute("data-branch-to");
+        state.branchCurrentNodeId = nextId;
+        state.branchVisitedIds.push(nextId);
+        state.branchSelectedPresetId = null;
+        render();
+        return;
+      }
+
+      // 9. Branching Preset ("Run a request")
+      const presetBtn = e.target.closest("[data-run-preset]");
+      if (presetBtn) {
+        const presetId = presetBtn.getAttribute("data-run-preset");
+        const lesson = getActiveLesson();
+        const presets = Array.isArray(lesson.presets) ? lesson.presets : [];
+        const found = presets.find(p => p.id === presetId);
+        if (found) {
+          state.branchSelectedPresetId = found.id;
+          state.branchVisitedIds = [...found.path];
+          state.branchCurrentNodeId = found.path[found.path.length - 1];
+          render();
+        }
+        return;
+      }
+
+      // 10. Reset Branching Flow
+      if (e.target.id === "resetBranchBtn") {
+        const lesson = getActiveLesson();
+        const firstId = lesson.nodes[0]?.id || null;
+        state.branchCurrentNodeId = firstId;
+        state.branchVisitedIds = firstId ? [firstId] : [];
+        state.branchSelectedPresetId = null;
+        render();
+        return;
+      }
+
+      // 11. "Test me on this lesson"
+      const testLessonBtn = e.target.closest("[data-test-lesson]");
+      if (testLessonBtn) {
+        const lessonId = testLessonBtn.getAttribute("data-test-lesson");
+        state.retestSingleQuestionId = null;
+        state.quizFilterLessonId = lessonId;
+        state.quizIndex = 0;
+        state.quizCompleted = false;
+        state.activeTab = "quiz";
+        render();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+
+      // 12. Compare Card Wrong-Options Toggle (Direct class toggle, no full re-render)
+      const compareToggle = e.target.closest("[data-toggle-compare]");
+      if (compareToggle) {
+        const idx = Number(compareToggle.getAttribute("data-toggle-compare"));
+        const bodyId = compareToggle.getAttribute("data-compare-body");
+        const chevId = compareToggle.getAttribute("data-compare-chev");
+        const nextOpen = !state.revealedCompareIdx.has(idx);
+        if (nextOpen) {
+          state.revealedCompareIdx.add(idx);
+        } else {
+          state.revealedCompareIdx.delete(idx);
+        }
+        compareToggle.setAttribute("aria-expanded", String(nextOpen));
+        toggleAccordionDom(bodyId, chevId, nextOpen);
+        return;
+      }
+
+      // 13. Quiz Option Tap (LOCKS ON FIRST TAP)
+      const quizOptBtn = e.target.closest("[data-quiz-opt]");
+      if (quizOptBtn) {
+        const questions = getQuizQuestions();
+        const question = questions[state.quizIndex];
+        if (!question) return;
+        if (state.lockedAnswers[question.id] !== undefined) return;
+
+        const chosenIdx = Number(quizOptBtn.getAttribute("data-quiz-opt"));
+        state.lockedAnswers[question.id] = chosenIdx;
+
+        const options = getShuffledOptions(question);
+        const chosenOpt = options[chosenIdx];
+        const isCorrect = Boolean(chosenOpt && chosenOpt.correct);
+
+        if (state.retestQueueIds.has(question.id)) {
+          StorageStore.recordRetestResult(question.id, isCorrect);
+          if (isCorrect) {
+            const stillExists = StorageStore.readAll().some(m => m.id === question.id);
+            if (!stillExists) {
+              state.retestQueueIds.delete(question.id);
+              delete state.retestQuestionsById[question.id];
+            }
+          }
+        } else if (!isCorrect) {
+          StorageStore.recordMiss(question, state.selectedDay);
+        }
+
+        render();
+        return;
+      }
+
+      // 14. Quiz Next (no wrap; saves unanswered questions as misses only on normal quiz runs)
+      if (e.target.id === "nextQuestionBtn") {
+        const questions = getQuizQuestions();
+        if (state.quizIndex < questions.length - 1) {
+          state.quizIndex += 1;
+        } else {
+          if (!state.retestSingleQuestionId) {
+            questions.forEach(q => {
+              if (state.lockedAnswers[q.id] === undefined) {
+                StorageStore.recordMiss(q, state.selectedDay);
+              }
+            });
+          }
+          state.quizCompleted = true;
+        }
+        render();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+      if (e.target.id === "prevQuestionBtn") {
+        if (state.quizIndex > 0) {
+          state.quizIndex -= 1;
+        }
+        render();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+      if (e.target.id === "clearQuizFilterBtn") {
+        state.retestSingleQuestionId = null;
+        state.quizFilterLessonId = null;
+        state.quizIndex = 0;
+        state.quizCompleted = false;
+        render();
+        return;
+      }
+      if (e.target.id === "restartQuizBtn") {
+        const questions = getQuizQuestions();
+        questions.forEach(q => {
+          delete state.lockedAnswers[q.id];
+          delete state.shuffledOptionsMap[q.id];
+        });
+        state.retestSingleQuestionId = null;
+        state.quizIndex = 0;
+        state.quizCompleted = false;
+        render();
+        return;
+      }
+      if (e.target.id === "goWeakFromResultsBtn") {
+        state.retestSingleQuestionId = null;
+        state.activeTab = "weak";
+        render();
+        return;
+      }
+
+      // 15. Weak Spots: Retest button (runs as a one-question session from stored snapshot)
+      const retestBtn = e.target.closest("[data-retest-id]");
+      if (retestBtn) {
+        const qId = retestBtn.getAttribute("data-retest-id");
+        const snap = StorageStore.readAll().find(m => m.id === qId);
+        const courseQ = (courseDay()?.quiz || []).find(q => q.id === qId);
+        const retestQ = snap
+          ? {
+              id: snap.id,
+              lessonId: courseQ ? courseQ.lessonId : null,
+              scenario: snap.scenario,
+              options: Array.isArray(snap.options) && snap.options.length > 0
+                ? snap.options.map(o => ({ text: o.text, correct: Boolean(o.correct), why: o.why }))
+                : (courseQ ? courseQ.options : []),
+              takeaway: snap.takeaway
+            }
+          : courseQ;
+
+        if (retestQ) {
+          state.retestQuestionsById[qId] = retestQ;
+          delete state.lockedAnswers[qId];
+          delete state.shuffledOptionsMap[qId];
+          state.retestQueueIds.add(qId);
+          state.retestSingleQuestionId = qId;
+          state.quizFilterLessonId = null;
+          state.quizCompleted = false;
+          state.quizIndex = 0;
+          state.activeTab = "quiz";
+          render();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+        return;
+      }
+
+      // 16. Weak Spots: Go Quiz button
+      if (e.target.id === "goQuizBtn") {
+        state.activeTab = "quiz";
+        state.quizCompleted = false;
+        render();
+        return;
+      }
+
+      // 17. Weak Spots: Copy for Claude (only shows "Copied!" on confirmed success)
+      if (e.target.id === "copyForClaudeBtn") {
+        const snapshots = StorageStore.readAll();
+        const plainLines = [
+          "AWS SAA-C03 Weak Spots:",
+          ...snapshots.map((s, i) =>
+            `${i + 1}. (Day ${s.day}, Streak ${s.streak || 0}/2) ${s.scenario}\n   Answer: ${s.correctText}\n   Takeaway: ${s.takeaway}`
+          )
+        ].join("\n\n");
+
+        const onCopySuccess = () => {
+          state.copyFeedback = true;
+          render();
+          setTimeout(() => {
+            state.copyFeedback = false;
+            render();
+          }, 2000);
+        };
+
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          navigator.clipboard.writeText(plainLines).then(onCopySuccess).catch(() => {});
+        } else {
+          try {
+            const ta = document.createElement("textarea");
+            ta.value = plainLines;
+            document.body.appendChild(ta);
+            ta.select();
+            const ok = document.execCommand("copy");
+            document.body.removeChild(ta);
+            if (ok) onCopySuccess();
+          } catch (err) {
+            // Do not show Copied! on failure
+          }
+        }
+        return;
+      }
+    });
+
+    // =========================================================================
+    // GLOSSARY SHEET — open / close helpers
+    // =========================================================================
+    function openGlossary(term, plain) {
+      const overlay = document.getElementById("glossaryOverlay");
+      const sheet   = document.getElementById("glossarySheet");
+      const title   = document.getElementById("glossaryTitle");
+      const body    = document.getElementById("glossaryBody");
+      if (!overlay || !sheet || !title || !body) return;
+      title.textContent = term || "";
+      body.textContent  = plain || "";
+      overlay.classList.remove("hidden");
+      // Allow the browser to paint "flex" before removing translate so the
+      // CSS transition actually runs.
+      requestAnimationFrame(() => {
+        sheet.classList.remove("translate-y-full");
+      });
+    }
+
+    function closeGlossary() {
+      const overlay = document.getElementById("glossaryOverlay");
+      const sheet   = document.getElementById("glossarySheet");
+      if (!overlay || !sheet) return;
+      sheet.classList.add("translate-y-full");
+      // Hide overlay after the slide-down transition (220 ms matches Tailwind duration)
+      setTimeout(() => {
+        overlay.classList.add("hidden");
+      }, 240);
+    }
+
+    // Close on Escape key
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeGlossary();
+    });
+
+    // Initial render
+    render();
+  </script>
+</body>
+</html>
