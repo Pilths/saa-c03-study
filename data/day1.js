@@ -23,7 +23,7 @@ window.DAYS[1] = {
               example: "In account 123456789012, the owner turns on MFA for the root user and skips root for daily work.",
               examTip: "Enable MFA on the root user first when securing a new AWS account.",
               trap: "Do not use the root user for everyday tasks or assume IAM policies can block root.",
-              deeper: "The root user controls account-level owner actions like closing the account or changing core billing ownership. IAM policies apply to IAM identities, not the root user. MFA options and console sign-in steps can evolve, so verify in AWS docs."
+              deeper: "The root user controls account-level owner actions like closing the account or changing core billing ownership. IAM policies do not apply to the root user, so they cannot restrict root actions. However, SCPs (Service Control Policies) in AWS Organizations do restrict the root user in member accounts, though they never restrict the management account root. MFA options and console sign-in steps can evolve, so verify in AWS docs."
             },
             {
               id: "who-2",
@@ -170,7 +170,7 @@ window.DAYS[1] = {
               example: "In account 111122223333, a caller requests s3:GetObject on arn:aws:s3:::reports-111122223333/q1.json.",
               examTip: "IAM evaluates applicable policies together rather than stopping at one statement.",
               trap: "Do not assume an identity policy always overrides a resource policy.",
-              deeper: "IAM collects identity policies, resource policies, permissions boundaries, session policies, and SCPs. Exact evaluation order details are documented in AWS docs.",
+              deeper: "IAM collects identity policies, resource policies, permissions boundaries, session policies, and SCPs (Service Control Policies from AWS Organizations). If the account is a member of an AWS Organization, an SCP limits the maximum available permissions before identity policies are checked. If a permissions boundary is attached to the calling IAM user or role, the effective permissions are only what both the boundary and the identity policy allow. Exact evaluation order details are documented at https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html",
               branches: [
                 {
                   label: "Continue",
@@ -190,7 +190,7 @@ window.DAYS[1] = {
               example: "Policy {\"Effect\":\"Deny\",\"Action\":\"s3:DeleteObject\",\"Resource\":\"*\"} blocks deletes even with broad Allow.",
               examTip: "Explicit Deny always beats Explicit Allow.",
               trap: "Do not assume admin Allow rules bypass an Explicit Deny.",
-              deeper: "A single matching Explicit Deny across applicable policies forces a Deny result. Policy guardrail behavior is documented in AWS docs.",
+              deeper: "A single matching Explicit Deny across any applicable policy type forces a Deny result. This includes Explicit Denies inside SCPs from AWS Organizations and inside permissions boundaries, not only inside identity or resource policies. Policy guardrail behavior is documented at https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html",
               branches: [
                 {
                   label: "Yes (Explicit Deny found)",
@@ -294,6 +294,137 @@ window.DAYS[1] = {
             { term: "Implicit Deny", plain: "Default denial when no matching Allow rule permits the action." },
             { term: "Explicit Allow", plain: "A policy rule with Effect: Allow that permits an action when no Deny applies." }
           ]
+        },
+        {
+          id: "d1-l3",
+          title: "AWS Organizations, SCPs, and Control Tower",
+          story: "When a company grows beyond one AWS account, it uses AWS Organizations to group accounts and enforce rules across all of them at once. Service control policies limit what anyone inside a member account can do, and AWS Control Tower automates the whole setup.",
+          analogy: "Think of a company with many offices. The head office sets rules every branch must follow, local managers add their own rules on top, but no branch can exceed what the head office allows.",
+          type: "linear",
+          nodes: [
+            {
+              id: "org-1",
+              step: 1,
+              title: "AWS Organizations",
+              plainAction: "Group multiple AWS accounts under one management account.",
+              connectorLabel: "Next: account hierarchy",
+              connectorType: "neutral",
+              simple: "AWS Organizations is the service that lets you manage a collection of AWS accounts as a single unit. One account becomes the management account and the rest are member accounts.",
+              analogy: "A corporate parent company that owns several subsidiaries under one umbrella.",
+              example: "Company Acme creates an organization. Account 111111111111 is the management account; accounts 222222222222 and 333333333333 are member accounts.",
+              examTip: "Identify the management account as the one that created the organization.",
+              trap: "Do not confuse the management account with an ordinary member account; SCPs never restrict the management account.",
+              deeper: "The management account has final control over security, infrastructure, and finance policies for the whole organization and pays for all member account charges. You cannot change which account is the management account after creation. The management account is exempt from SCPs by design. These behaviors are documented at https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html"
+            },
+            {
+              id: "org-2",
+              step: 2,
+              title: "Organizational Units (OUs)",
+              plainAction: "Nest accounts into OUs to apply the same controls to a group.",
+              connectorLabel: "Next: service control policies",
+              connectorType: "neutral",
+              simple: "An OU (Organizational Unit) is a folder for AWS accounts inside the organization. OUs can contain other OUs, creating a hierarchy up to five levels deep below the root.",
+              analogy: "Folders inside folders on a file system, where a rule applied to a parent folder also covers every file inside it.",
+              example: "Acme creates OU prod under the root, places account 222222222222 inside it, and attaches a Deny-delete-S3 SCP to prod.",
+              examTip: "An SCP attached to an OU applies to all accounts and nested OUs under it.",
+              trap: "Do not assume an SCP on a parent OU is enough; a child OU inherits it but can only narrow permissions further.",
+              deeper: "OUs inherit policies from their parent OU and from the root. The hierarchy can be five levels deep excluding the root and the accounts themselves. This nesting is documented at https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html"
+            },
+            {
+              id: "org-3",
+              step: 3,
+              title: "Service Control Policies (SCPs)",
+              plainAction: "Attach an SCP to an OU to cap what member accounts can do.",
+              connectorLabel: "Next: SCPs never grant",
+              connectorType: "warn",
+              simple: "An SCP (Service Control Policy) sets the maximum permissions available to IAM users and roles in the member accounts it covers. SCPs never grant permissions on their own.",
+              analogy: "A ceiling in a room; no matter how tall a person is, they cannot go above the ceiling.",
+              example: "SCP {\"Effect\":\"Deny\",\"Action\":\"ec2:*\",\"Resource\":\"*\"} attached to OU dev-ou in account 222222222222 blocks all EC2 calls even if an IAM policy allows them.",
+              examTip: "If an SCP denies an action, that action is blocked even if an IAM Allow policy exists in the same account.",
+              trap: "Do not write a Deny-nothing SCP and expect it to grant permissions; SCPs only limit, never grant.",
+              deeper: "SCPs affect all IAM users and IAM roles in the accounts they cover, including the root user of member accounts. An action must be allowed by both the applicable SCP and the account's own IAM policies to succeed. This intersection rule is documented at https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html"
+            },
+            {
+              id: "org-4",
+              step: 4,
+              title: "SCPs and the management account",
+              plainAction: "Remember that SCPs never apply to the management account root.",
+              connectorLabel: "Next: restricting member root",
+              connectorType: "warn",
+              simple: "Even if you attach an SCP to the organization root, it does not restrict any user or role inside the management account. Only member accounts are affected.",
+              analogy: "The head office writes rules for every branch but is not itself subject to those same rules.",
+              example: "An SCP {\"Effect\":\"Deny\",\"Action\":\"s3:DeleteBucket\",\"Resource\":\"*\"} attached to the org root blocks s3:DeleteBucket in account 222222222222 but not in management account 111111111111.",
+              examTip: "On the exam, if the scenario involves restricting the management account, SCPs alone cannot do it.",
+              trap: "Do not assume attaching an SCP to the org root protects the management account; use IAM policies inside that account for its own limits.",
+              deeper: "The AWS documentation explicitly states: SCPs don't affect users or roles in the management account. They affect only the member accounts in your organization. This is documented at https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html"
+            },
+            {
+              id: "org-5",
+              step: 5,
+              title: "Restricting member-account root with SCPs",
+              plainAction: "Use an SCP to block root user actions in every member account.",
+              connectorLabel: "Next: permissions boundaries",
+              connectorType: "ok",
+              simple: "An SCP can include a Condition that matches arn:aws:iam::*:root to deny actions by the root user of any member account. This is a recommended security practice.",
+              analogy: "A company policy that forbids any branch manager from making purchases above a certain amount, even with their master key.",
+              example: "SCP with Condition {\"ArnLike\":{\"aws:PrincipalArn\":\"arn:aws:iam::*:root\"}} attached to the org root blocks all root API calls in every member account except permitted exceptions.",
+              examTip: "An SCP is the only policy type that can restrict a member-account root user.",
+              trap: "Do not try to restrict the member-account root with an IAM policy; IAM policies do not apply to the root user.",
+              deeper: "AWS recommends attaching a Deny SCP to the organization root to block root user API calls in all member accounts, allowing only specific root-only tasks as exceptions. The example SCP and guidance are at https://docs.aws.amazon.com/organizations/latest/userguide/orgs_best-practices_member-acct.html"
+            },
+            {
+              id: "org-6",
+              step: 6,
+              title: "Permissions boundaries",
+              plainAction: "Attach a permissions boundary to cap an IAM entity inside one account.",
+              connectorLabel: "Next: AWS Control Tower",
+              connectorType: "neutral",
+              simple: "A permissions boundary is an IAM policy attached to a single IAM user or role that sets the maximum permissions that entity can ever have. It does not grant any permissions itself.",
+              analogy: "A speed limiter on a car that lets the driver decide direction but never allows the car to exceed 90 mph.",
+              example: "In account 333333333333, role dev-role has a permissions boundary arn:aws:iam::333333333333:policy/DevBoundary that allows only s3:* and ec2:Describe*.",
+              examTip: "An IAM entity can only perform actions that are allowed by both its identity policy and its permissions boundary.",
+              trap: "Do not attach a permissions boundary and expect it to grant access; you still need a matching identity policy.",
+              deeper: "Permissions boundaries apply within a single account and limit only the specific IAM user or role they are attached to. SCPs apply across accounts at the organization level. When both apply, an action must be allowed by the SCP, the permissions boundary, and the identity policy. This three-way intersection is documented at https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html"
+            },
+            {
+              id: "org-7",
+              step: 7,
+              title: "AWS Control Tower",
+              plainAction: "Use Control Tower to set up a governed multi-account environment automatically.",
+              connectorLabel: "End of lesson",
+              connectorType: "ok",
+              simple: "AWS Control Tower sets up a landing zone, which is a pre-configured multi-account environment with accounts, OUs, SCPs, and logging already in place. It uses AWS Organizations under the hood.",
+              analogy: "A contractor who builds the shell of an office building with wiring, security systems, and fire exits already installed before you move in.",
+              example: "An admin launches Control Tower in management account 111111111111. It creates a Security OU with Audit account 444444444444 and Log Archive account 555555555555 automatically.",
+              examTip: "Choose Control Tower when a question asks for the fastest way to set up a secure, governed multi-account AWS environment.",
+              trap: "Do not confuse Control Tower guardrails with custom IAM policies; guardrails are pre-built SCPs and Config rules managed by Control Tower.",
+              deeper: "AWS Control Tower orchestrates AWS Organizations, AWS Service Catalog, IAM Identity Center, AWS CloudFormation, AWS CloudTrail, and AWS Config to build the landing zone. Guardrails are categorized as preventive (implemented as SCPs) or detective (implemented as Config rules). The service is documented at https://docs.aws.amazon.com/controltower/latest/userguide/what-is-control-tower.html"
+            }
+          ],
+          presets: [],
+          pickXoverY: [
+            {
+              need: "Block all EC2 actions in every account inside the prod OU, even for accounts with broad IAM Allow policies",
+              pick: "SCP attached to the prod OU",
+              why: "An SCP sets the maximum available permissions and overrides any IAM Allow in the covered member accounts."
+            },
+            {
+              need: "Prevent one specific IAM role in account 333333333333 from ever calling iam:CreateUser, without touching other roles",
+              pick: "Permissions boundary on that IAM role",
+              why: "A permissions boundary limits only the attached entity inside one account and does not affect other roles."
+            }
+          ],
+          glossary: [
+            { term: "AWS Organizations", plain: "The AWS service for managing multiple accounts as a single unit under one management account." },
+            { term: "management account", plain: "The account that created the organization and is never restricted by SCPs." },
+            { term: "member account", plain: "Any AWS account in an organization other than the management account." },
+            { term: "OU", plain: "Organizational Unit. A container for AWS accounts inside an organization, used to apply policies to a group." },
+            { term: "SCP", plain: "Service Control Policy. Sets the maximum permissions for IAM users and roles in covered member accounts. Never grants permissions." },
+            { term: "permissions boundary", plain: "An IAM policy attached to one user or role that sets the maximum permissions that entity can have." },
+            { term: "landing zone", plain: "A pre-configured multi-account AWS environment set up by AWS Control Tower with accounts, OUs, and guardrails already in place." },
+            { term: "Control Tower", plain: "AWS service that automates setting up and governing a secure multi-account AWS environment." },
+            { term: "guardrail", plain: "A pre-built governance rule in AWS Control Tower, implemented as an SCP (preventive) or Config rule (detective)." }
+          ]
         }
       ],
       compare: [
@@ -324,6 +455,21 @@ window.DAYS[1] = {
             {
               name: "Shared Root Password",
               whyWrong: "Sharing root credentials removes individual accountability and risks owner access."
+            }
+          ]
+        },
+        {
+          need: "Limit what all IAM principals in a member account can do, across every resource in that account",
+          pick: "SCP (Service Control Policy)",
+          why: "An SCP caps the maximum permissions for all IAM users and roles in the covered member account and applies organization-wide from one place.",
+          wrongOptions: [
+            {
+              name: "Permissions boundary",
+              whyWrong: "A permissions boundary only limits the single IAM user or role it is attached to, not all principals in an account."
+            },
+            {
+              name: "IAM identity policy",
+              whyWrong: "An identity policy grants or denies permissions for the specific identity it is attached to and does not cap other identities in the account."
             }
           ]
         }
@@ -468,6 +614,118 @@ window.DAYS[1] = {
             }
           ],
           takeaway: "Within the same account, a resource policy allow can permit access without an identity policy."
+        },
+        {
+          id: "q-d1-l3-1",
+          lessonId: "d1-l3",
+          scenario: "Account 222222222222 is a member account in Acme's AWS Organization. An SCP attached to the organization root has {\"Effect\":\"Deny\",\"Action\":\"s3:DeleteBucket\",\"Resource\":\"*\"}. An IAM admin in account 222222222222 has FullAccess. What happens when that admin tries to delete an S3 bucket?",
+          options: [
+            {
+              text: "The delete is blocked because the SCP overrides the IAM Allow",
+              correct: true,
+              why: "An SCP denial in a member account blocks the action even when an IAM Allow policy exists in that account."
+            },
+            {
+              text: "The delete succeeds because FullAccess overrides any SCP",
+              correct: false,
+              why: "IAM Allow policies cannot override an SCP denial; the SCP sets the maximum available permissions."
+            },
+            {
+              text: "The delete is blocked only if the IAM admin also has a Deny policy",
+              correct: false,
+              why: "The SCP alone is sufficient to deny the action; a separate IAM Deny is not required."
+            },
+            {
+              text: "The delete succeeds because SCPs only apply to IAM users, not admins",
+              correct: false,
+              why: "SCPs apply to all IAM users and roles in the covered member account, including admins."
+            }
+          ],
+          takeaway: "An SCP denial in a member account blocks the action even when a full IAM Allow exists."
+        },
+        {
+          id: "q-d1-l3-2",
+          lessonId: "d1-l3",
+          scenario: "An SCP with {\"Effect\":\"Deny\",\"Action\":\"ec2:*\",\"Resource\":\"*\"} is attached to the organization root of Acme's organization. Management account 111111111111 needs to launch an EC2 instance. What happens?",
+          options: [
+            {
+              text: "The launch succeeds because SCPs never restrict the management account",
+              correct: true,
+              why: "SCPs do not apply to users or roles in the management account, so the action is allowed there."
+            },
+            {
+              text: "The launch is blocked because the SCP is attached to the org root",
+              correct: false,
+              why: "Attaching an SCP to the org root affects only member accounts, not the management account."
+            },
+            {
+              text: "The launch succeeds only if a matching Allow SCP is also attached",
+              correct: false,
+              why: "No Allow SCP is needed in the management account because SCPs have no effect there."
+            },
+            {
+              text: "The launch is blocked unless management account has FullAWSAccess policy",
+              correct: false,
+              why: "The management account is exempt from SCPs regardless of which SCPs are attached to the org."
+            }
+          ],
+          takeaway: "SCPs never restrict the management account, only member accounts."
+        },
+        {
+          id: "q-d1-l3-3",
+          lessonId: "d1-l3",
+          scenario: "In account 333333333333, role dev-role has an identity policy that allows iam:CreateUser. A permissions boundary arn:aws:iam::333333333333:policy/DevBoundary is attached to dev-role and does not include iam:CreateUser. What can dev-role do?",
+          options: [
+            {
+              text: "It cannot create users because the boundary excludes iam:CreateUser",
+              correct: true,
+              why: "The effective permissions are the intersection of the identity policy and the permissions boundary. iam:CreateUser is missing from the boundary, so it is not allowed."
+            },
+            {
+              text: "It can create users because the identity policy explicitly allows iam:CreateUser",
+              correct: false,
+              why: "An identity policy Allow is limited by the permissions boundary; if the boundary does not allow the action, it cannot be performed."
+            },
+            {
+              text: "It can create users because permissions boundaries only block Deny actions",
+              correct: false,
+              why: "A permissions boundary limits permissions to its own allowed set; actions not in the boundary are blocked even without an explicit Deny."
+            },
+            {
+              text: "It cannot create users because all IAM actions require a separate resource policy",
+              correct: false,
+              why: "IAM actions do not require a separate resource policy; the block here comes from the missing action in the permissions boundary."
+            }
+          ],
+          takeaway: "An IAM entity can only perform actions allowed by both its identity policy and its permissions boundary."
+        },
+        {
+          id: "q-d1-l3-4",
+          lessonId: "d1-l3",
+          scenario: "A company wants to set up a new secure multi-account AWS environment with pre-built SCPs, centralized logging, and automated account provisioning as quickly as possible. Which service should they use?",
+          options: [
+            {
+              text: "AWS Control Tower",
+              correct: true,
+              why: "Control Tower sets up a landing zone with accounts, OUs, SCPs, and logging automatically, which is the fastest path to a governed multi-account environment."
+            },
+            {
+              text: "IAM Identity Center only",
+              correct: false,
+              why: "IAM Identity Center manages workforce sign-in but does not create accounts, OUs, or SCPs."
+            },
+            {
+              text: "Manually create OUs and write custom SCPs in AWS Organizations",
+              correct: false,
+              why: "This approach works but is slower and requires more manual setup than AWS Control Tower provides."
+            },
+            {
+              text: "Create an IAM policy in the management account and share it to member accounts",
+              correct: false,
+              why: "IAM policies inside one account do not automatically govern other accounts; this does not meet the requirement."
+            }
+          ],
+          takeaway: "AWS Control Tower is the fastest way to set up a secure, governed multi-account environment."
         }
       ]
 };
