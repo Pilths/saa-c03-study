@@ -248,7 +248,7 @@
     // APPLICATION STATE
     // =========================================================================
     const state = {
-      selectedDay: (window.DAYS && Object.keys(window.DAYS).map(Number).sort()[0]) || 1,
+      selectedDay: (window.DAYS && Object.keys(window.DAYS).map(Number).sort((a, b) => a - b)[0]) || 1,
       activeTab: "learn", // learn | compare | quiz | weak
       selectedLessonId: (window.DAYS && window.DAYS[1]?.lessons?.[0]?.id) || null,
       beforeAfterState: "BEFORE", // BEFORE | AFTER
@@ -1303,8 +1303,8 @@
       renderTopBar();
       const main = document.getElementById("appMain");
 
-      if (courseDay() == null && state.activeTab !== "weak") {
-        const loadedDays = window.DAYS ? Object.keys(window.DAYS).map(Number).sort() : [];
+      if (courseDay() == null && state.activeTab !== "weak" && !state.retestSingleQuestionId) {
+        const loadedDays = window.DAYS ? Object.keys(window.DAYS).map(Number).sort((a, b) => a - b) : [];
         const firstLoaded = loadedDays[0] || 1;
         main.innerHTML = `
           <div class="bg-cardbg border border-slate-800 rounded-2xl p-6 text-center space-y-3 mt-4">
