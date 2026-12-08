@@ -23,7 +23,7 @@ window.DAYS[1] = {
               example: "In account 123456789012, the owner turns on MFA for the root user and skips root for daily work.",
               examTip: "Enable MFA on the root user first when securing a new AWS account.",
               trap: "Do not use the root user for everyday tasks or assume IAM policies can block root.",
-              deeper: "The root user controls account-level owner actions like closing the account or changing core billing ownership. IAM policies do not apply to the root user, so they cannot restrict root actions. However, SCPs (Service Control Policies) in AWS Organizations do restrict the root user in member accounts, though they never restrict the management account root. MFA options and console sign-in steps can evolve, so verify in AWS docs."
+              deeper: "The root user controls account-level owner actions like closing the account or changing core billing ownership. IAM permission policies on users and roles do not restrict the root user. SCPs (Service Control Policies) in AWS Organizations do restrict the root user in member accounts: the SCP page states 'SCPs affect all users and roles in attached accounts, including the root user.' SCPs never restrict the management account root. MFA options and console sign-in steps can evolve, so verify in AWS docs."
             },
             {
               id: "who-2",
@@ -368,8 +368,8 @@ window.DAYS[1] = {
               simple: "An SCP can include a Condition that matches arn:aws:iam::*:root to deny actions by the root user of any member account. This is a recommended security practice.",
               analogy: "A company policy that forbids any branch manager from making purchases above a certain amount, even with their master key.",
               example: "SCP with Condition {\"ArnLike\":{\"aws:PrincipalArn\":\"arn:aws:iam::*:root\"}} attached to the org root blocks all root API calls in every member account except permitted exceptions.",
-              examTip: "An SCP is the only policy type that can restrict a member-account root user.",
-              trap: "Do not try to restrict the member-account root with an IAM policy; IAM policies do not apply to the root user.",
+              examTip: "SCPs are how an Organization restricts a member-account root user.",
+              trap: "Do not try to restrict the member-account root with an IAM permission policy; IAM permission policies on users and roles do not restrict the root user.",
               deeper: "AWS recommends attaching a Deny SCP to the organization root to block root user API calls in all member accounts, allowing only specific root-only tasks as exceptions. The example SCP and guidance are at https://docs.aws.amazon.com/organizations/latest/userguide/orgs_best-practices_member-acct.html"
             },
             {
@@ -398,7 +398,7 @@ window.DAYS[1] = {
               example: "An admin launches Control Tower in management account 111111111111. It creates a Security OU with Audit account 444444444444 and Log Archive account 555555555555 automatically.",
               examTip: "Choose Control Tower when a question asks for the fastest way to set up a secure, governed multi-account AWS environment.",
               trap: "Do not confuse Control Tower guardrails with custom IAM policies; guardrails are pre-built SCPs and Config rules managed by Control Tower.",
-              deeper: "AWS Control Tower orchestrates AWS Organizations, AWS Service Catalog, IAM Identity Center, AWS CloudFormation, AWS CloudTrail, and AWS Config to build the landing zone. Guardrails are categorized as preventive (implemented as SCPs) or detective (implemented as Config rules). The service is documented at https://docs.aws.amazon.com/controltower/latest/userguide/what-is-control-tower.html"
+              deeper: "AWS Control Tower is built on top of other AWS services. The Control Tower docs state: 'AWS Control Tower configures AWS CloudTrail to enable centralized logging and auditing.' It also uses AWS Organizations, IAM Identity Center, AWS CloudFormation, AWS Config, and AWS Service Catalog. Controls (the current term; AWS notes 'you may see the previous term, guardrail') are categorized as preventive (implemented as SCPs), detective (implemented as Config rules), or proactive. The integrated services page is at https://docs.aws.amazon.com/controltower/latest/userguide/integrated-services.html"
             }
           ],
           presets: [],
@@ -423,7 +423,7 @@ window.DAYS[1] = {
             { term: "permissions boundary", plain: "An IAM policy attached to one user or role that sets the maximum permissions that entity can have." },
             { term: "landing zone", plain: "A pre-configured multi-account AWS environment set up by AWS Control Tower with accounts, OUs, and guardrails already in place." },
             { term: "Control Tower", plain: "AWS service that automates setting up and governing a secure multi-account AWS environment." },
-            { term: "guardrail", plain: "A pre-built governance rule in AWS Control Tower, implemented as an SCP (preventive) or Config rule (detective)." }
+            { term: "guardrail", plain: "A governance rule in AWS Control Tower, now called a control. Controls are preventive (SCPs), detective (Config rules), or proactive." }
           ]
         }
       ],
