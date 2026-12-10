@@ -11,7 +11,7 @@ aws-SA/
 ├── data/
 │   └── day1.js         # Day 1 course data (window.DAYS[1])
 ├── vendor/
-│   └── tailwind.js     # Tailwind CSS Play CDN (vendored, no network needed)
+│   └── tailwind.js     # No longer used by index.html (styles are now plain CSS)
 └── README.md
 ```
 
@@ -49,12 +49,13 @@ Open http://localhost:8080 in your phone's browser. The app is designed for mobi
 
 ## Features
 
-- **Learn** tab — step-by-step lesson cards with accordions, Go Deeper sections, and glossary pop-ups
+- **Learn** tab — each lesson is a clickable flowchart; tap a box to see its plain explanation, with a Simple / Full switch for the extra detail
 - **Compare** tab — pick-X-over-Y decision cards with wrong-answer explanations
 - **Quiz** tab — scenario-based multiple-choice questions; wrong answers saved to Weak Spots
 - **Weak Spots** tab — review and retest missed questions; two correct retests in a row clears an item
-- Day picker (D1–D14) — days without data show a Not Loaded card
-- Tailwind CSS vendored locally — works without internet access
+- Day picker (D1–D14) — days without data show a "not ready" card
+- Light and dark theme, phone and desktop layouts
+- Plain CSS in index.html, no external files — works without internet access
 
 ## Adding more days
 
