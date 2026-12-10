@@ -23,7 +23,7 @@ window.DAYS[1] = {
               example: "In account 123456789012, the owner turns on MFA for the root user and skips root for daily work.",
               examTip: "Enable MFA on the root user first when securing a new AWS account.",
               trap: "Do not use the root user for everyday tasks or assume IAM policies can block root.",
-              deeper: "The root user controls account-level owner actions like closing the account or changing core billing ownership. IAM permission policies on users and roles do not restrict the root user. SCPs (Service Control Policies) in AWS Organizations do restrict the root user in member accounts: the SCP page states 'SCPs affect all users and roles in attached accounts, including the root user.' SCPs never restrict the management account root. MFA options and console sign-in steps can evolve, so verify in AWS docs."
+              deeper: "The root user controls account-level owner actions like closing the account or changing core billing ownership. IAM permission policies on users and roles do not restrict the root user. SCPs (Service Control Policies) in AWS Organizations do restrict the root user in member accounts, because SCPs affect every user and role in the accounts they cover. SCPs never restrict the management account root. MFA options and console sign-in steps can evolve, so verify in AWS docs."
             },
             {
               id: "who-2",
@@ -79,7 +79,7 @@ window.DAYS[1] = {
               example: "{\"Effect\":\"Allow\",\"Action\":\"s3:GetObject\",\"Resource\":\"arn:aws:s3:::docs-123456789012/*\",\"Condition\":{\"IpAddress\":{\"aws:SourceIp\":\"203.0.113.0/24\"}}}",
               examTip: "Check Effect, Action, Resource, and Condition keys whenever a policy allows or blocks access.",
               trap: "Do not ignore Condition blocks; a mismatch means the statement does not match.",
-              deeper: "A policy statement without a matching Condition is evaluated without extra context checks, while a Condition requires context keys to match. Remember that an Explicit Deny overrides an Explicit Allow. Policy syntax and condition keys are documented in AWS docs."
+              deeper: "A statement with no Condition block has no extra checks, so it applies whenever its Action and Resource match. A statement with a Condition applies only when the request details, such as the source IP address, also match. Remember that an Explicit Deny overrides an Explicit Allow. Policy syntax and condition keys are documented in AWS docs."
             },
             {
               id: "who-6",
@@ -170,7 +170,7 @@ window.DAYS[1] = {
               example: "In account 111122223333, a caller requests s3:GetObject on arn:aws:s3:::reports-111122223333/q1.json.",
               examTip: "IAM evaluates applicable policies together rather than stopping at one statement.",
               trap: "Do not assume an identity policy always overrides a resource policy.",
-              deeper: "IAM collects identity policies, resource policies, permissions boundaries, session policies, and SCPs (Service Control Policies from AWS Organizations). If the account is a member of an AWS Organization, an SCP limits the maximum available permissions before identity policies are checked. If a permissions boundary is attached to the calling IAM user or role, the effective permissions are only what both the boundary and the identity policy allow. Exact evaluation order details are documented at https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html",
+              deeper: "IAM collects identity policies, resource policies, permissions boundaries, session policies, and SCPs (Service Control Policies from AWS Organizations). If the account is a member of an AWS Organization, the SCPs must also allow the action, because they set the maximum available permissions. If a permissions boundary is attached to the calling IAM user or role, the effective permissions are only what both the boundary and the identity policy allow. Exact evaluation order details are documented at https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html",
               branches: [
                 {
                   label: "Continue",
@@ -214,7 +214,7 @@ window.DAYS[1] = {
               example: "Policy {\"Effect\":\"Allow\",\"Action\":\"s3:GetObject\",\"Resource\":\"arn:aws:s3:::reports-111122223333/*\"} matches.",
               examTip: "New identities start with no permissions until an Allow matches.",
               trap: "Do not confuse Implicit Deny (no Allow) with Explicit Deny (written Deny).",
-              deeper: "Action, Resource, and Condition must align for a statement to grant an Explicit Allow. Policy evaluation details are in AWS docs.",
+              deeper: "Action, Resource, and Condition must align for a statement to grant an Explicit Allow. A matching Allow is not the last check: if an SCP or a permissions boundary applies, it must also allow the action, or the request is denied. Policy evaluation details are in AWS docs.",
               branches: [
                 {
                   label: "Yes (Explicit Allow found)",
@@ -327,8 +327,8 @@ window.DAYS[1] = {
               analogy: "Folders inside folders on a file system, where a rule applied to a parent folder also covers every file inside it.",
               example: "Acme creates OU prod under the root, places account 222222222222 inside it, and attaches a Deny-delete-S3 SCP to prod.",
               examTip: "An SCP attached to an OU applies to all accounts and nested OUs under it.",
-              trap: "Do not assume an SCP on a parent OU is enough; a child OU inherits it but can only narrow permissions further.",
-              deeper: "OUs inherit policies from their parent OU and from the root. The hierarchy can be five levels deep excluding the root and the accounts themselves. This nesting is documented at https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html"
+              trap: "Do not expect a child OU or account to re-allow an action a parent blocks; the action must be allowed by the SCPs at the root, at every OU above the account, and on the account itself.",
+              deeper: "OUs inherit policies from their parent OU and from the root. An account has only the permissions that every parent above it allows, so an action blocked at any level, by a Deny or by a missing Allow, stays blocked even if the account admin has AdministratorAccess. The hierarchy can be five levels deep excluding the root and the accounts themselves. This nesting is documented at https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html"
             },
             {
               id: "org-3",
@@ -339,10 +339,10 @@ window.DAYS[1] = {
               connectorType: "warn",
               simple: "An SCP (Service Control Policy) sets the maximum permissions available to IAM users and roles in the member accounts it covers. SCPs never grant permissions on their own.",
               analogy: "A ceiling in a room; no matter how tall a person is, they cannot go above the ceiling.",
-              example: "SCP {\"Effect\":\"Deny\",\"Action\":\"ec2:*\",\"Resource\":\"*\"} attached to OU dev-ou in account 222222222222 blocks all EC2 calls even if an IAM policy allows them.",
+              example: "SCP {\"Effect\":\"Deny\",\"Action\":\"ec2:*\",\"Resource\":\"*\"} attached to OU dev-ou, which contains account 222222222222, blocks all EC2 calls in that account even if an IAM policy allows them.",
               examTip: "If an SCP denies an action, that action is blocked even if an IAM Allow policy exists in the same account.",
-              trap: "Do not write a Deny-nothing SCP and expect it to grant permissions; SCPs only limit, never grant.",
-              deeper: "SCPs affect all IAM users and IAM roles in the accounts they cover, including the root user of member accounts. An action must be allowed by both the applicable SCP and the account's own IAM policies to succeed. This intersection rule is documented at https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html"
+              trap: "Do not expect an SCP Allow to grant access; an SCP never grants permissions, so an IAM policy must still allow the action.",
+              deeper: "SCPs affect all IAM users and IAM roles in the accounts they cover, including the root user of member accounts. An action must be allowed by both the applicable SCP and the account's own IAM policies to succeed. By default, every root, OU, and account has the AWS managed SCP FullAWSAccess, which allows all actions. If you remove it without attaching another SCP that allows the actions you need, every action in the affected member accounts fails. This intersection rule is documented at https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html"
             },
             {
               id: "org-4",
@@ -356,7 +356,7 @@ window.DAYS[1] = {
               example: "An SCP {\"Effect\":\"Deny\",\"Action\":\"s3:DeleteBucket\",\"Resource\":\"*\"} attached to the org root blocks s3:DeleteBucket in account 222222222222 but not in management account 111111111111.",
               examTip: "On the exam, if the scenario involves restricting the management account, SCPs alone cannot do it.",
               trap: "Do not assume attaching an SCP to the org root protects the management account; use IAM policies inside that account for its own limits.",
-              deeper: "The AWS documentation explicitly states: SCPs don't affect users or roles in the management account. They affect only the member accounts in your organization. This is documented at https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html"
+              deeper: "SCPs don't affect users or roles in the management account; they affect only the member accounts in the organization. This is documented at https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html"
             },
             {
               id: "org-5",
@@ -397,8 +397,8 @@ window.DAYS[1] = {
               analogy: "A contractor who builds the shell of an office building with wiring, security systems, and fire exits already installed before you move in.",
               example: "An admin launches Control Tower in management account 111111111111. It creates a Security OU with Audit account 444444444444 and Log Archive account 555555555555 automatically.",
               examTip: "Choose Control Tower when a question asks for the fastest way to set up a secure, governed multi-account AWS environment.",
-              trap: "Do not confuse Control Tower guardrails with custom IAM policies; guardrails are pre-built SCPs and Config rules managed by Control Tower.",
-              deeper: "AWS Control Tower is built on top of other AWS services. The Control Tower docs state: 'AWS Control Tower configures AWS CloudTrail to enable centralized logging and auditing.' It also uses AWS Organizations, IAM Identity Center, AWS CloudFormation, AWS Config, and AWS Service Catalog. Controls (the current term; AWS notes 'you may see the previous term, guardrail') are categorized as preventive (implemented as SCPs), detective (implemented as Config rules), or proactive. The integrated services page is at https://docs.aws.amazon.com/controltower/latest/userguide/integrated-services.html"
+              trap: "Do not confuse Control Tower controls (older name: guardrails) with custom IAM policies; controls come in three types: preventive (SCPs), detective (Config rules), and proactive.",
+              deeper: "AWS Control Tower is built on top of other AWS services. It configures AWS CloudTrail for centralized logging and auditing, and it also uses AWS Organizations, IAM Identity Center, AWS CloudFormation, AWS Config, and AWS Service Catalog. Controls (the current name; guardrail is the older term you may still see) are categorized as preventive (implemented as SCPs), detective (implemented as Config rules), or proactive. The integrated services page is at https://docs.aws.amazon.com/controltower/latest/userguide/integrated-services.html"
             }
           ],
           presets: [],
@@ -747,9 +747,65 @@ window.DAYS[1] = {
           takeaway: "Use an IAM role for EC2 workloads so AWS supplies temporary credentials."
         },
         {
+          id: "q-d1-l1-3",
+          lessonId: "d1-l1",
+          scenario: "A company builds a shopping app and needs sign-up and sign-in for thousands of its customers. Separately, its 40 employees need single sign-on to the company's AWS accounts. Which pair of services fits?",
+          options: [
+            {
+              text: "Amazon Cognito for customers, IAM Identity Center for employees",
+              correct: true,
+              why: "Cognito handles sign-in for an app's own customers, and IAM Identity Center handles workforce access to AWS accounts."
+            },
+            {
+              text: "IAM Identity Center for both customers and employees",
+              correct: false,
+              why: "IAM Identity Center is for workforce access to AWS accounts and AWS apps, not for an app's customers."
+            },
+            {
+              text: "An IAM user for every customer and every employee",
+              correct: false,
+              why: "IAM users are for people who work in your AWS accounts, not for thousands of app customers."
+            },
+            {
+              text: "Amazon Cognito for both customers and employees",
+              correct: false,
+              why: "Cognito is built for an app's customers; employee access to AWS accounts belongs in IAM Identity Center."
+            }
+          ],
+          takeaway: "Cognito is for your app's customers; IAM Identity Center is for your employees' AWS access."
+        },
+        {
+          id: "q-d1-l1-4",
+          lessonId: "d1-l1",
+          scenario: "In account 123456789012, a security review finds an app on EC2 reading S3 with IAM user access keys saved in a config file on the instance. What is the best fix?",
+          options: [
+            {
+              text: "Attach an IAM role to the instance and delete the access keys",
+              correct: true,
+              why: "A role gives the instance temporary credentials, so no long-term keys are left on the server to leak."
+            },
+            {
+              text: "Rotate the access keys every 90 days and keep them in the file",
+              correct: false,
+              why: "Rotation shortens the risk window, but long-term keys still sit on the server."
+            },
+            {
+              text: "Replace the keys with root user access keys",
+              correct: false,
+              why: "Root keys have unrestricted access and should never be used by apps."
+            },
+            {
+              text: "Move the keys into the application's source code",
+              correct: false,
+              why: "Keys in source code are even easier to leak, for example through a code repository."
+            }
+          ],
+          takeaway: "For apps on EC2, replace stored access keys with an IAM role."
+        },
+        {
           id: "q-d1-l2-1",
           lessonId: "d1-l2",
-          scenario: "In account 111122223333, an IAM user has broad s3:* Allow access, while an S3 bucket policy has {\"Effect\":\"Deny\",\"Action\":\"s3:PutObject\",\"Resource\":\"arn:aws:s3:::logs-111122223333/*\"}. What happens on s3:PutObject?",
+          scenario: "In account 111122223333, an IAM user has broad s3:* Allow access, while an S3 bucket policy has {\"Effect\":\"Deny\",\"Principal\":\"*\",\"Action\":\"s3:PutObject\",\"Resource\":\"arn:aws:s3:::logs-111122223333/*\"}. What happens on s3:PutObject?",
           options: [
             {
               text: "The upload is blocked because explicit deny wins",
@@ -941,6 +997,62 @@ window.DAYS[1] = {
             }
           ],
           takeaway: "AWS Control Tower is the fastest way to set up a secure, governed multi-account environment."
+        },
+        {
+          id: "q-d1-l3-5",
+          lessonId: "d1-l3",
+          scenario: "Acme wants to stop the root user of every member account, such as account 222222222222, from deleting CloudTrail trails. Which control works?",
+          options: [
+            {
+              text: "An SCP attached to the organization root that denies cloudtrail:DeleteTrail for the root user",
+              correct: true,
+              why: "SCPs restrict the root user of member accounts, so a Deny SCP at the organization root covers every member account."
+            },
+            {
+              text: "An IAM Deny policy attached to the root user in each member account",
+              correct: false,
+              why: "IAM permission policies do not restrict the root user."
+            },
+            {
+              text: "A permissions boundary on the root user",
+              correct: false,
+              why: "Permissions boundaries attach to IAM users and roles, not to the root user."
+            },
+            {
+              text: "An SCP attached only to the management account",
+              correct: false,
+              why: "SCPs never affect the management account, and this would not cover the member accounts."
+            }
+          ],
+          takeaway: "Use an SCP to restrict the root user in member accounts."
+        },
+        {
+          id: "q-d1-l3-6",
+          lessonId: "d1-l3",
+          scenario: "Account 333333333333 sits in OU dev, which sits in OU workloads under the organization root. An admin replaced FullAWSAccess on OU workloads with an SCP that allows only s3:* and ec2:*. A role in 333333333333 with AdministratorAccess calls dynamodb:CreateTable. What happens?",
+          options: [
+            {
+              text: "It is denied because the SCP on OU workloads does not allow DynamoDB actions",
+              correct: true,
+              why: "An account has only the permissions every parent allows, so a missing Allow at any level blocks the action."
+            },
+            {
+              text: "It succeeds because OU dev still has FullAWSAccess",
+              correct: false,
+              why: "A child OU cannot re-allow an action that a parent OU does not allow."
+            },
+            {
+              text: "It succeeds because AdministratorAccess allows every action",
+              correct: false,
+              why: "IAM policies cannot go beyond what the SCPs above the account allow."
+            },
+            {
+              text: "It is denied only if an SCP has an explicit Deny for DynamoDB",
+              correct: false,
+              why: "SCPs block actions they do not allow, not only actions they explicitly deny."
+            }
+          ],
+          takeaway: "An action must be allowed by the SCPs at the root, every OU above the account, and the account."
         },
         {
           id: "q-d1-l4-1",
