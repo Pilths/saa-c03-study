@@ -1,155 +1,507 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AWS SAA-C03 Mobile Study App</title>
-  <script src="vendor/tailwind.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#f4efe7" />
+  <title>SAA-C03 Study</title>
   <script>
-    // Configure Tailwind dark mode and custom theme tokens
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          colors: {
-            slatebg: '#0B1120',
-            cardbg: '#131C31',
-            cardhover: '#1A253F',
-            aws: '#FF9900',
-            awsdim: '#3B280D'
-          }
-        }
-      }
-    };
+    // Apply the saved theme before first paint so the page never flashes.
+    (function () {
+      try {
+        var saved = localStorage.getItem("aws_saa_c03_theme_v1");
+        var dark = saved ? saved === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+        if (dark) document.documentElement.classList.add("dark");
+      } catch (e) {}
+    })();
   </script>
   <style>
-    /* Mobile-first layout guards and base typography */
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
+    /* =====================================================================
+       THEME TOKENS
+       Warm paper in light mode, warm charcoal in dark mode.
+       One accent colour; tones (ok / warn / risk / info) only where they
+       carry meaning.
+       ===================================================================== */
+    :root {
+      --bg: #f4efe7;
+      --surface: #fffcf7;
+      --surface-2: #f8f3eb;
+      --ink: #2c2925;
+      --muted: #6f685e;
+      --faint: #9b9387;
+      --line: #e4dbce;
+      --line-strong: #d2c6b4;
+      --dot: #ddd3c3;
+      --accent: #3d7a66;
+      --accent-ink: #ffffff;
+      --accent-soft: #e2eee8;
+      --ok: #3d7a66;
+      --ok-soft: #e2eee8;
+      --warn: #94661a;
+      --warn-soft: #f6ecd8;
+      --risk: #a5493f;
+      --risk-soft: #f6e3df;
+      --info: #44689a;
+      --info-soft: #e4ebf4;
+      --shadow: 0 1px 2px rgba(70, 50, 25, 0.06), 0 4px 14px rgba(70, 50, 25, 0.05);
+      --radius: 14px;
+      --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
-    html, body {
-      margin: 0;
-      padding: 0;
-      background-color: #0B1120;
-      color: #F1F5F9;
-      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      font-size: 15px;
-      line-height: 1.5;
+    html.dark {
+      --bg: #1d1c1a;
+      --surface: #262522;
+      --surface-2: #2c2a27;
+      --ink: #ebe6de;
+      --muted: #ada597;
+      --faint: #847c70;
+      --line: #393630;
+      --line-strong: #4a463e;
+      --dot: #34312c;
+      --accent: #7dbba5;
+      --accent-ink: #18211d;
+      --accent-soft: #2a3832;
+      --ok: #7dbba5;
+      --ok-soft: #2a3832;
+      --warn: #d7b06b;
+      --warn-soft: #3a3226;
+      --risk: #df9a90;
+      --risk-soft: #3d2b28;
+      --info: #9db8de;
+      --info-soft: #2a313c;
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+    }
+
+    /* =====================================================================
+       BASE
+       ===================================================================== */
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font);
+      font-size: 16px;
+      line-height: 1.55;
       overflow-x: hidden;
-      width: 100%;
+      -webkit-font-smoothing: antialiased;
     }
-    /* Hide scrollbars on horizontal swipe rows */
-    .no-scrollbar::-webkit-scrollbar {
-      display: none;
+    button { font: inherit; color: inherit; }
+    h1, h2, h3 { margin: 0; font-weight: 650; letter-spacing: -0.01em; line-height: 1.25; }
+    p { margin: 0; }
+    code, .mono { font-family: var(--mono); font-size: 0.86em; }
+    .hidden { display: none !important; }
+    .muted { color: var(--muted); }
+    .small { font-size: 14px; }
+    .tiny { font-size: 12.5px; }
+    .stack > * + * { margin-top: 12px; }
+    .stack-sm > * + * { margin-top: 8px; }
+
+    /* =====================================================================
+       APP FRAME
+       Phone: header on top, tab bar at the bottom.
+       Desktop (>= 960px): sidebar on the left, no bottom bar.
+       ===================================================================== */
+    .app { max-width: 1240px; margin: 0 auto; }
+    .sidebar { display: none; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 14px 16px 6px;
     }
-    .no-scrollbar {
-      -ms-overflow-style: none;
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; }
+    .brand-mark {
+      width: 30px; height: 30px; border-radius: 9px; background: var(--accent-soft);
+      color: var(--accent); display: grid; place-items: center; flex: none;
+    }
+    .brand small { display: block; font-weight: 400; color: var(--muted); font-size: 12.5px; line-height: 1.2; }
+    .topbar-actions { display: flex; gap: 8px; align-items: center; }
+    .lesson-strip {
+      display: flex; gap: 8px; overflow-x: auto; padding: 6px 16px 10px;
       scrollbar-width: none;
     }
-    /* Underlined glossary terms inside prose */
-    .glossary-term {
-      border-bottom: 1.5px dashed #38BDF8;
-      color: #7DD3FC;
-      cursor: pointer;
-      padding: 1px 2px;
-      font-weight: 500;
+    .lesson-strip::-webkit-scrollbar { display: none; }
+    main#appMain { padding: 4px 16px 110px; min-width: 0; }
+
+    .tabbar {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+      background: var(--surface);
+      border-top: 1px solid var(--line);
+      padding-bottom: env(safe-area-inset-bottom);
     }
-    /* Minimum 44px touch target floor */
-    .tap-target {
-      min-height: 44px;
-      min-width: 44px;
+    .tabbar-inner { display: grid; grid-template-columns: repeat(4, 1fr); max-width: 560px; margin: 0 auto; }
+    .tab {
+      position: relative; border: 0; background: none; padding: 9px 4px 8px; min-height: 56px;
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+      font-size: 12px; color: var(--faint); cursor: pointer;
     }
-    /* Smooth direct-DOM accordion transitions */
-    .accordion-body {
-      display: grid;
-      grid-template-rows: 0fr;
-      transition: grid-template-rows 0.22s ease-out;
+    .tab svg { width: 22px; height: 22px; }
+    .tab.is-active { color: var(--accent); font-weight: 600; }
+    .count-dot {
+      position: absolute; top: 5px; left: calc(50% + 6px);
+      min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+      background: var(--risk); color: #fff; font-size: 11px; font-weight: 700;
+      display: grid; place-items: center;
     }
-    .accordion-body.open {
-      grid-template-rows: 1fr;
+
+    @media (min-width: 960px) {
+      .app { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 8px; padding: 0 20px; }
+      .sidebar {
+        display: block; position: sticky; top: 0; align-self: start;
+        height: 100vh; overflow-y: auto; padding: 22px 4px 22px 0;
+      }
+      .topbar, .lesson-strip, .tabbar { display: none !important; }
+      main#appMain { padding: 22px 0 60px; }
     }
-    .accordion-inner {
+
+    /* Sidebar contents */
+    .side-section { margin-top: 22px; }
+    .side-label { font-size: 12.5px; color: var(--faint); margin: 0 10px 6px; }
+    .side-link {
+      width: 100%; display: flex; align-items: center; gap: 10px; text-align: left;
+      border: 0; background: none; border-radius: 10px; padding: 8px 10px; cursor: pointer;
+      color: var(--muted); font-size: 15px; line-height: 1.3;
+    }
+    .side-link svg { width: 19px; height: 19px; flex: none; }
+    .side-link:hover { background: var(--surface-2); color: var(--ink); }
+    .side-link.is-active { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); font-weight: 600; }
+    .side-link .num {
+      flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line-strong);
+      font-size: 12px; display: grid; place-items: center;
+    }
+    .side-link .num svg { width: 12px; height: 12px; }
+    .side-link.is-active .num { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+    .side-link .badge-right { margin-left: auto; }
+
+    /* =====================================================================
+       COMMON PIECES
+       ===================================================================== */
+    .card {
+      background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .pad { padding: 16px; }
+    .label { font-size: 13px; color: var(--muted); font-weight: 600; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      min-height: 44px; padding: 0 16px; border-radius: 12px; cursor: pointer;
+      border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink);
+      font-size: 15px; font-weight: 600; text-align: center; line-height: 1.25;
+    }
+    .btn:hover { background: var(--surface-2); }
+    .btn:disabled { opacity: 0.45; cursor: default; }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+    .btn-primary:hover { background: var(--accent); filter: brightness(1.05); }
+    .btn-block { width: 100%; }
+    .btn-sm { min-height: 36px; padding: 0 12px; font-size: 14px; border-radius: 10px; }
+    .icon-btn {
+      width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line);
+      background: var(--surface); display: grid; place-items: center; cursor: pointer; color: var(--muted); flex: none;
+    }
+    .icon-btn svg { width: 19px; height: 19px; }
+    .chip {
+      flex: none; border: 1px solid var(--line); background: var(--surface); color: var(--muted);
+      border-radius: 999px; padding: 7px 13px; font-size: 14px; cursor: pointer; white-space: nowrap;
+      min-height: 38px;
+    }
+    .chip.is-active { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px; border-radius: 999px;
+      padding: 2px 10px; font-size: 12.5px; font-weight: 600; border: 1px solid transparent; white-space: nowrap;
+    }
+    .tone-ok { background: var(--ok-soft); color: var(--ok); }
+    .tone-warn { background: var(--warn-soft); color: var(--warn); }
+    .tone-risk { background: var(--risk-soft); color: var(--risk); }
+    .tone-plain { background: var(--surface-2); color: var(--muted); border-color: var(--line); }
+    .select {
+      appearance: none; -webkit-appearance: none; border: 1px solid var(--line); background-color: var(--surface);
+      color: var(--ink); border-radius: 12px; min-height: 40px; padding: 0 30px 0 12px; font: inherit; font-size: 14px;
+      background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+      background-position: calc(100% - 15px) 17px, calc(100% - 10px) 17px;
+      background-size: 5px 5px; background-repeat: no-repeat; cursor: pointer;
+    }
+
+    /* Smooth open / close for small reveal sections */
+    .reveal { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.22s ease-out; }
+    .reveal.open { grid-template-rows: 1fr; }
+    .reveal > div { overflow: hidden; }
+    .reveal-toggle {
+      width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      background: none; border: 0; padding: 12px 0; cursor: pointer; font-weight: 600; text-align: left; min-height: 44px;
+    }
+    .chev { width: 18px; height: 18px; color: var(--faint); transition: transform 0.2s; flex: none; }
+    .open-chev { transform: rotate(180deg); }
+
+    /* Underlined glossary words */
+    .glossary-term { border-bottom: 1.5px dotted var(--accent); cursor: pointer; }
+
+    /* =====================================================================
+       LESSON VIEW
+       ===================================================================== */
+    .lesson-head { margin-bottom: 14px; }
+    .lesson-head h1 { font-size: 23px; margin-top: 2px; }
+    .big-picture {
+      margin-top: 10px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2);
+      border: 1px solid var(--line); font-size: 15px;
+    }
+    .big-picture b { font-weight: 650; }
+    .lesson-grid { display: grid; gap: 14px; }
+    @media (min-width: 960px) {
+      .lesson-grid { grid-template-columns: minmax(0, 1fr) 380px; align-items: start; }
+      .detail-wrap { position: sticky; top: 22px; }
+    }
+
+    /* Flow canvas */
+    .canvas-card { padding: 14px; }
+    .canvas-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+    .flow {
+      position: relative; border-radius: 12px; padding: 22px 12px 26px;
+      background-color: var(--surface-2);
+      background-image: radial-gradient(var(--dot) 1.2px, transparent 1.2px);
+      background-size: 18px 18px;
+      border: 1px solid var(--line);
       overflow: hidden;
+    }
+    .flow svg.edges { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+    .flow-chain { position: relative; display: grid; column-gap: 34px; row-gap: 40px; }
+    .flow-tree { position: relative; display: flex; flex-direction: column; gap: 74px; }
+    .flow-row { display: flex; justify-content: center; gap: 22px; }
+    .slot { flex: 0 1 190px; min-width: 0; }
+
+    .node {
+      position: relative; z-index: 1; width: 100%; height: 100%; text-align: left; cursor: pointer;
+      background: var(--surface); color: var(--ink);
+      border: 1.5px solid var(--line-strong); border-radius: 12px;
+      padding: 10px 11px 11px; min-height: 64px;
+      box-shadow: 0 3px 0 var(--line-strong);
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+      display: flex; gap: 9px; align-items: flex-start;
+    }
+    .node:hover { transform: translateY(-1px); }
+    .node .n {
+      flex: none; width: 24px; height: 24px; border-radius: 50%;
+      background: var(--surface-2); border: 1px solid var(--line-strong);
+      display: grid; place-items: center; font-size: 12px; font-weight: 700; color: var(--muted);
+    }
+    .node .n svg { width: 13px; height: 13px; }
+    .node .t { font-size: 14px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+    .node .sub { display: block; font-size: 12px; font-weight: 500; color: var(--faint); margin-top: 3px; }
+    .node.is-seen .n { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+    .node.is-path { border-color: var(--accent); }
+    .node.is-active {
+      border-color: var(--accent); background: var(--accent-soft);
+      transform: translateY(-3px); box-shadow: 0 6px 0 var(--accent);
+    }
+    .node.is-active .n { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+    .node.is-decision { border-style: dashed; }
+    .node.is-allow { background: var(--ok-soft); }
+    .node.is-deny { background: var(--risk-soft); }
+    .node.is-deny.is-active { box-shadow: 0 6px 0 var(--risk); border-color: var(--risk); }
+    .node.is-deny.is-active .n { background: var(--risk); border-color: var(--risk); color: #fff; }
+
+    .edge { fill: none; stroke: var(--line-strong); stroke-width: 2; }
+    .edge.is-path { stroke: var(--accent); }
+    .edge.is-next { stroke: var(--accent); stroke-dasharray: 6 7; animation: flow 0.9s linear infinite; opacity: 0.8; }
+    @keyframes flow { to { stroke-dashoffset: -26; } }
+    .edge-label {
+      position: absolute; z-index: 2; transform: translate(-50%, -50%);
+      max-width: 138px; width: max-content; text-align: center; line-height: 1.25;
+      font-size: 11.5px; font-weight: 600; padding: 3px 8px; border-radius: 8px;
+      background: var(--surface); border: 1px solid var(--line-strong); color: var(--muted);
+      pointer-events: none;
+    }
+    .edge-label.is-path { border-color: var(--accent); color: var(--accent); }
+
+    .legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; font-size: 12.5px; color: var(--muted); }
+    .legend i { display: inline-block; width: 18px; height: 0; border-top: 2px solid var(--line-strong); vertical-align: middle; margin-right: 5px; }
+    .legend i.p { border-color: var(--accent); }
+    .legend i.d { border-top-style: dashed; border-color: var(--accent); }
+
+    .presets { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+
+    /* Detail panel */
+    .detail { padding: 18px 18px 16px; }
+    .detail-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+    .seg { display: inline-flex; padding: 3px; border-radius: 11px; background: var(--surface-2); border: 1px solid var(--line); }
+    .seg button {
+      border: 0; background: none; cursor: pointer; padding: 5px 12px; border-radius: 8px;
+      font-size: 13.5px; color: var(--muted); min-height: 34px;
+    }
+    .seg button.is-on { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: var(--shadow); }
+    .detail h2 { font-size: 20px; }
+    .lead { font-size: 16.5px; margin-top: 6px; }
+    .block { border-radius: 12px; padding: 12px 14px; background: var(--surface-2); border: 1px solid var(--line); }
+    .block .label { display: block; margin-bottom: 3px; }
+    .block.picture { background: var(--info-soft); border-color: transparent; }
+    .block.picture .label { color: var(--info); }
+    .block.tip { background: var(--ok-soft); border-color: transparent; }
+    .block.tip .label { color: var(--ok); }
+    .block.trap { background: var(--risk-soft); border-color: transparent; }
+    .block.trap .label { color: var(--risk); }
+    .block pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-family: var(--mono); font-size: 13px; }
+    .deeper { border-top: 1px solid var(--line); margin-top: 14px; }
+    .deeper-body { padding-bottom: 6px; font-size: 15px; color: var(--muted); overflow-wrap: anywhere; }
+    .choices { display: grid; gap: 8px; }
+    .choice {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left;
+      width: 100%; min-height: 48px; padding: 10px 14px; border-radius: 12px; cursor: pointer;
+      border: 1.5px solid var(--line-strong); background: var(--surface); font-weight: 600; font-size: 15px;
+    }
+    .choice:hover { border-color: var(--accent); }
+    .choice svg { width: 18px; height: 18px; color: var(--accent); flex: none; }
+    .detail-nav { display: grid; grid-template-columns: 1fr 1.6fr; gap: 10px; margin-top: 18px; }
+    .detail-nav .btn svg { width: 18px; height: 18px; flex: none; }
+    .kbd-hint { margin-top: 10px; font-size: 12.5px; color: var(--faint); text-align: center; display: none; }
+    @media (min-width: 960px) { .kbd-hint { display: block; } }
+    kbd { font-family: var(--mono); font-size: 11.5px; border: 1px solid var(--line-strong); border-radius: 5px; padding: 0 5px; background: var(--surface); }
+    .fade-in { animation: fadeIn 0.25s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+    .overview { margin-top: 14px; padding: 2px 16px; }
+    .quick { margin-top: 14px; }
+    .pick-card { padding: 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
+    .pick-line { display: grid; grid-template-columns: 46px 1fr; gap: 8px; font-size: 15px; }
+    .pick-line + .pick-line { margin-top: 6px; }
+    .pick-line .label { padding-top: 1px; }
+
+    /* =====================================================================
+       COMPARE / QUIZ / WEAK SPOTS
+       ===================================================================== */
+    .page-head { margin-bottom: 14px; }
+    .page-head h1 { font-size: 22px; }
+    .list { display: grid; gap: 12px; }
+    @media (min-width: 960px) { .list.two { grid-template-columns: 1fr 1fr; align-items: start; } }
+    .need-to-pick { display: grid; gap: 10px; }
+    .arrow-down { display: flex; justify-content: center; color: var(--faint); }
+    .arrow-down svg { width: 18px; height: 18px; }
+    .pick-box { border-radius: 12px; padding: 10px 12px; background: var(--ok-soft); }
+    .pick-box .label { color: var(--ok); }
+    .pick-box p { font-weight: 650; color: var(--ink); }
+    .wrong-item { border-radius: 12px; padding: 10px 12px; background: var(--risk-soft); }
+    .wrong-item b { color: var(--risk); }
+
+    .quiz-wrap { max-width: 720px; }
+    .score-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; font-size: 14px; color: var(--muted); }
+    .progress { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin-bottom: 14px; }
+    .progress > span { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+    .option {
+      width: 100%; display: flex; gap: 12px; align-items: flex-start; text-align: left; cursor: pointer;
+      padding: 13px 14px; border-radius: 12px; border: 1.5px solid var(--line-strong); background: var(--surface);
+      font-size: 15.5px; min-height: 52px;
+    }
+    .option:hover:not(:disabled) { border-color: var(--accent); }
+    .option:disabled { cursor: default; }
+    .option .letter {
+      flex: none; width: 26px; height: 26px; border-radius: 8px; border: 1px solid var(--line-strong);
+      display: grid; place-items: center; font-size: 13px; font-weight: 700; color: var(--muted); margin-top: 1px;
+    }
+    .option.is-right { border-color: var(--ok); background: var(--ok-soft); }
+    .option.is-right .letter { background: var(--ok); color: var(--accent-ink); border-color: var(--ok); }
+    .option.is-wrong { border-color: var(--risk); background: var(--risk-soft); }
+    .option.is-wrong .letter { background: var(--risk); color: #fff; border-color: var(--risk); }
+    .option.is-faded { opacity: 0.6; }
+    .why { padding: 10px 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line); font-size: 15px; }
+    .why b { display: block; font-size: 13px; margin-bottom: 2px; }
+    .why.right b { color: var(--ok); }
+    .why.wrong b { color: var(--risk); }
+    .takeaway { border-radius: 12px; padding: 12px 14px; background: var(--warn-soft); }
+    .takeaway .label { color: var(--warn); display: block; margin-bottom: 2px; }
+    .two-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .empty { text-align: center; padding: 28px 18px; }
+    .empty .circle {
+      width: 46px; height: 46px; border-radius: 50%; margin: 0 auto 10px; display: grid; place-items: center;
+      background: var(--ok-soft); color: var(--ok);
+    }
+    .empty .circle svg { width: 22px; height: 22px; }
+
+    /* =====================================================================
+       GLOSSARY SHEET
+       ===================================================================== */
+    .sheet-overlay {
+      position: fixed; inset: 0; z-index: 60; background: rgba(20, 16, 10, 0.4);
+      display: flex; align-items: flex-end; justify-content: center;
+    }
+    .sheet {
+      width: 100%; max-width: 520px; background: var(--surface); color: var(--ink);
+      border-radius: 18px 18px 0 0; padding: 14px 20px calc(26px + env(safe-area-inset-bottom));
+      transform: translateY(100%); transition: transform 0.22s ease-out;
+    }
+    .sheet.is-open { transform: none; }
+    .sheet-grip { width: 40px; height: 4px; border-radius: 2px; background: var(--line-strong); margin: 0 auto 14px; }
+    @media (min-width: 960px) {
+      .sheet-overlay { align-items: center; }
+      .sheet { border-radius: 18px; transform: translateY(12px); opacity: 0; transition: transform 0.2s, opacity 0.2s; padding-bottom: 22px; }
+      .sheet.is-open { transform: none; opacity: 1; }
+      .sheet-grip { display: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
     }
   </style>
 </head>
-<body class="bg-slatebg text-slate-100 min-h-screen flex flex-col">
+<body>
+  <div class="app">
+    <!-- DESKTOP SIDEBAR -->
+    <aside class="sidebar" aria-label="Navigation">
+      <div class="brand" style="padding: 0 10px;">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="6" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/><path d="M6.5 9v4a2 2 0 0 0 2 2H14"/></svg>
+        </span>
+        <span>SAA-C03 Study<small>AWS Solutions Architect</small></span>
+      </div>
+      <div class="side-section" style="padding: 0 10px; display: flex; gap: 8px;">
+        <select class="select day-select" aria-label="Study day" style="flex: 1;"></select>
+        <button type="button" class="icon-btn theme-toggle" aria-label="Switch light or dark theme"></button>
+      </div>
+      <div class="side-section">
+        <div class="side-label">Study</div>
+        <div id="sideTabs"></div>
+      </div>
+      <div class="side-section" id="sideLessonsWrap">
+        <div class="side-label">Lessons</div>
+        <div id="sideLessons"></div>
+      </div>
+    </aside>
 
-  <!-- TOP STICKY HEADER: DAY PICKER (D1-D14) AND LESSON CHIPS -->
-  <header class="sticky top-0 z-30 bg-slatebg/95 backdrop-blur border-b border-slate-800">
-    <div class="max-w-lg mx-auto px-3 pt-2.5 pb-2">
-      <div class="flex items-center justify-between mb-2">
-        <div class="flex items-center gap-2">
-          <span class="inline-block w-2.5 h-2.5 rounded-full bg-aws"></span>
-          <span class="font-extrabold text-sm tracking-wide text-slate-100">AWS SAA-C03</span>
+    <div style="min-width: 0;">
+      <!-- PHONE HEADER -->
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="6" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/><path d="M6.5 9v4a2 2 0 0 0 2 2H14"/></svg>
+          </span>
+          <span>SAA-C03 Study</span>
         </div>
-        <span id="dayStatusLabel" class="text-xs font-semibold text-slate-400">Day 1 • Ready</span>
-      </div>
-
-      <!-- Horizontal Day Picker D1 to D14 -->
-      <div id="dayPicker" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1" role="tablist" aria-label="Study Days"></div>
-
-      <!-- Horizontal Lesson Chips (Learn Tab on Active Day) -->
-      <div id="lessonPickerWrap" class="pt-1.5 border-t border-slate-800/80 mt-1">
-        <div id="lessonPicker" class="flex gap-2 overflow-x-auto no-scrollbar" role="tablist" aria-label="Lessons"></div>
-      </div>
-    </div>
-  </header>
-
-  <!-- MAIN SCROLLABLE WORKSPACE -->
-  <main id="appMain" class="flex-1 max-w-lg w-full mx-auto px-3 pt-4 pb-28"></main>
-
-  <!-- BOTTOM-SHEET GLOSSARY MODAL -->
-  <div id="glossaryOverlay" class="fixed inset-0 z-50 hidden bg-black/75 flex items-end justify-center" aria-hidden="true">
-    <div id="glossarySheet" class="w-full max-w-lg bg-slate-900 border-t border-slate-700 rounded-t-2xl p-5 pb-8 shadow-2xl transform transition-transform translate-y-full">
-      <div class="w-10 h-1 bg-slate-700 rounded-full mx-auto mb-4"></div>
-      <div class="flex items-start justify-between gap-3 mb-2">
-        <div>
-          <span class="text-xs uppercase tracking-wider text-sky-400 font-bold">Glossary Term</span>
-          <h3 id="glossaryTitle" class="text-lg font-extrabold text-white mt-0.5"></h3>
+        <div class="topbar-actions">
+          <select class="select day-select" aria-label="Study day"></select>
+          <button type="button" class="icon-btn theme-toggle" aria-label="Switch light or dark theme"></button>
         </div>
-        <button id="closeGlossaryBtn" type="button" class="tap-target px-3.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 font-semibold text-sm active:bg-slate-700">
-          Close
-        </button>
-      </div>
-      <p id="glossaryBody" class="text-slate-200 text-[15px] leading-relaxed mt-2"></p>
+      </header>
+      <div id="lessonStrip" class="lesson-strip" aria-label="Lessons"></div>
+
+      <main id="appMain"></main>
     </div>
   </div>
 
-  <!-- STICKY BOTTOM TAB BAR -->
-  <nav class="fixed bottom-0 inset-x-0 z-40 bg-slate-950/95 backdrop-blur border-t border-slate-800 pb-[env(safe-area-inset-bottom)]" aria-label="Primary Navigation">
-    <div class="max-w-lg mx-auto grid grid-cols-4">
-      <button type="button" data-tab="learn" class="nav-tab tap-target flex flex-col items-center justify-center py-2 text-xs font-bold text-aws">
-        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
-        </svg>
-        <span>Learn</span>
-      </button>
-
-      <button type="button" data-tab="compare" class="nav-tab tap-target flex flex-col items-center justify-center py-2 text-xs font-bold text-slate-400">
-        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/>
-        </svg>
-        <span>Compare</span>
-      </button>
-
-      <button type="button" data-tab="quiz" class="nav-tab tap-target flex flex-col items-center justify-center py-2 text-xs font-bold text-slate-400">
-        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
-        </svg>
-        <span>Quiz</span>
-      </button>
-
-      <button type="button" data-tab="weak" class="nav-tab tap-target relative flex flex-col items-center justify-center py-2 text-xs font-bold text-slate-400">
-        <span id="weakBadge" class="hidden absolute top-1.5 right-4 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[11px] font-extrabold flex items-center justify-center">0</span>
-        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
-        </svg>
-        <span>Weak spots</span>
-      </button>
-    </div>
+  <!-- PHONE TAB BAR -->
+  <nav class="tabbar" aria-label="Primary">
+    <div class="tabbar-inner" id="bottomTabs"></div>
   </nav>
+
+  <!-- GLOSSARY SHEET -->
+  <div id="glossaryOverlay" class="sheet-overlay hidden" aria-hidden="true">
+    <div id="glossarySheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="glossaryTitle">
+      <div class="sheet-grip"></div>
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;">
+        <div>
+          <div class="label">Word meaning</div>
+          <h3 id="glossaryTitle" style="font-size: 19px; margin-top: 2px;"></h3>
+        </div>
+        <button id="closeGlossaryBtn" type="button" class="btn btn-sm">Close</button>
+      </div>
+      <p id="glossaryBody" style="margin-top: 10px;"></p>
+    </div>
+  </div>
 
   <script src="data/day1.js"></script>
   <script>
@@ -162,7 +514,22 @@
     }
 
     // =========================================================================
-    // STORAGE WRAPPER (localStorage with try/catch + in-memory fallback)
+    // SMALL STORAGE HELPERS (localStorage with silent fallback)
+    // =========================================================================
+    function readPref(key, fallback) {
+      try {
+        const v = window.localStorage.getItem(key);
+        return v == null ? fallback : JSON.parse(v);
+      } catch (e) {
+        return fallback;
+      }
+    }
+    function writePref(key, value) {
+      try { window.localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+    }
+
+    // =========================================================================
+    // WEAK SPOTS STORE (same behaviour and storage key as before)
     // Snapshot format: {id, day, scenario, correctText, takeaway, streak, options}
     // Clears only after 2 correct retests in a row.
     // =========================================================================
@@ -247,17 +614,26 @@
     // =========================================================================
     // APPLICATION STATE
     // =========================================================================
+    const SEEN_KEY = "aws_saa_c03_seen_steps_v1";
+    const MODE_KEY = "aws_saa_c03_learning_mode_v1";
+    const THEME_KEY = "aws_saa_c03_theme_v1"; // plain "dark" / "light", read by the head script
+
     const state = {
       selectedDay: (window.DAYS && Object.keys(window.DAYS).map(Number).sort((a, b) => a - b)[0]) || 1,
       activeTab: "learn", // learn | compare | quiz | weak
       selectedLessonId: (window.DAYS && window.DAYS[1]?.lessons?.[0]?.id) || null,
       beforeAfterState: "BEFORE", // BEFORE | AFTER
-      expandedNodeIds: new Set(),
-      expandedDeeperNodeIds: new Set(),
-      // Branching simulator state
+      // Flowchart state
+      activeNodeId: null,          // box shown in the detail panel (step-by-step lessons)
+      learningMode: readPref(MODE_KEY, "simple") === "full" ? "full" : "simple",
+      seen: readPref(SEEN_KEY, {}), // { lessonId: [nodeId, ...] }
+      deeperOpen: false,
+      overviewOpen: false,
+      // Decision (branching) lesson state
       branchCurrentNodeId: null,
       branchVisitedIds: [],
       branchSelectedPresetId: null,
+      runTimer: null,
       // Compare reveal state
       revealedCompareIdx: new Set(),
       // Quiz state
@@ -271,14 +647,38 @@
       retestQueueIds: new Set(),
       copyFeedback: false
     };
+    if (!state.seen || typeof state.seen !== "object" || Array.isArray(state.seen)) state.seen = {};
 
     // =========================================================================
-    // INLINE SVG ICONS AND HELPERS
+    // ICONS
     // =========================================================================
-    const ICON_DOWN = `<svg class="w-4 h-4 text-slate-500 inline-block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>`;
-    const ICON_X = `<svg class="w-3.5 h-3.5 text-rose-400 inline-block shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>`;
-    const ICON_OK = `<svg class="w-4 h-4 text-emerald-300 inline-block shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>`;
+    const svg = (d, extra = "") =>
+      `<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true" ${extra}>${d}</svg>`;
+    const ICONS = {
+      learn: svg('<rect x="3" y="3" width="7" height="6" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/><path d="M6.5 9v4a2 2 0 0 0 2 2H14"/>'),
+      compare: svg('<path d="M7 7h11l-3-3M17 17H6l3 3"/>'),
+      quiz: svg('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.3M12 17h.01"/>'),
+      weak: svg('<path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/>'),
+      arrowRight: svg('<path d="M5 12h14M13 6l6 6-6 6"/>'),
+      arrowLeft: svg('<path d="M19 12H5M11 6l-6 6 6 6"/>'),
+      arrowDown: svg('<path d="M12 5v14M6 13l6 6 6-6"/>'),
+      check: svg('<path d="M5 13l4 4L19 7"/>'),
+      sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+      moon: svg('<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>')
+    };
+    function chevron(id, open) {
+      return svg('<path d="M6 9l6 6 6-6"/>', `class="chev ${open ? "open-chev" : ""}" ${id ? `id="${id}"` : ""}`);
+    }
+    const TABS = [
+      { id: "learn", label: "Learn" },
+      { id: "compare", label: "Compare" },
+      { id: "quiz", label: "Quiz" },
+      { id: "weak", label: "Weak spots" }
+    ];
 
+    // =========================================================================
+    // HELPERS
+    // =========================================================================
     function escapeHtml(str) {
       if (str == null) return "";
       return String(str)
@@ -324,34 +724,25 @@
       return safe;
     }
 
-    function getConnectorBadgeClasses(type) {
-      switch (type) {
-        case "ok":
-          return "bg-emerald-950/90 text-emerald-300 border-emerald-700/70";
-        case "risk":
-          return "bg-rose-950/90 text-rose-300 border-rose-700/70";
-        case "warn":
-          return "bg-amber-950/90 text-amber-300 border-amber-700/70";
-        default:
-          return "bg-slate-800 text-slate-300 border-slate-700";
-      }
-    }
-
-    function getStepRingClasses(type) {
-      switch (type) {
-        case "ok":
-          return "bg-emerald-500/20 text-emerald-300 border-emerald-500/40";
-        case "risk":
-          return "bg-rose-500/20 text-rose-300 border-rose-500/40";
-        case "warn":
-          return "bg-amber-500/20 text-amber-300 border-amber-500/40";
-        default:
-          return "bg-sky-500/20 text-sky-300 border-sky-500/40";
-      }
-    }
-
     function getActiveLesson() {
       return (courseDay()?.lessons || []).find(l => l.id === state.selectedLessonId) || (courseDay()?.lessons || [])[0];
+    }
+
+    function stopRun() {
+      if (state.runTimer) {
+        clearTimeout(state.runTimer);
+        state.runTimer = null;
+      }
+    }
+
+    function resetLessonState() {
+      stopRun();
+      state.activeNodeId = null;
+      state.deeperOpen = false;
+      state.overviewOpen = false;
+      state.branchCurrentNodeId = null;
+      state.branchVisitedIds = [];
+      state.branchSelectedPresetId = null;
     }
 
     function ensureBranchInit(lesson) {
@@ -363,6 +754,18 @@
         state.branchVisitedIds = firstId ? [firstId] : [];
         state.branchSelectedPresetId = null;
       }
+    }
+
+    function markSeen(lessonId, nodeId) {
+      if (!lessonId || !nodeId) return;
+      const list = Array.isArray(state.seen[lessonId]) ? state.seen[lessonId] : [];
+      if (!list.includes(nodeId)) {
+        state.seen[lessonId] = [...list, nodeId];
+        writePref(SEEN_KEY, state.seen);
+      }
+    }
+    function seenSet(lessonId) {
+      return new Set(Array.isArray(state.seen[lessonId]) ? state.seen[lessonId] : []);
     }
 
     function getQuizQuestions() {
@@ -400,368 +803,477 @@
       return { score, answered };
     }
 
-    // Direct DOM accordion toggle without full re-render
-    function toggleAccordionDom(bodyId, chevronId, isOpen) {
+    function toggleReveal(bodyId, chevId, isOpen) {
       const bodyEl = document.getElementById(bodyId);
-      const chevEl = document.getElementById(chevronId);
-      if (bodyEl) {
-        bodyEl.classList.toggle("open", isOpen);
-      }
-      if (chevEl) {
-        chevEl.classList.toggle("rotate-180", isOpen);
-      }
+      const chevEl = document.getElementById(chevId);
+      if (bodyEl) bodyEl.classList.toggle("open", isOpen);
+      if (chevEl) chevEl.classList.toggle("open-chev", isOpen);
     }
 
     // =========================================================================
-    // RENDER TOP BAR (PRESERVE STRIP SCROLL & SCROLL ACTIVE CHIP INTO VIEW)
+    // FRAME: day picker, tabs, lesson lists, theme toggle
     // =========================================================================
-    function renderTopBar() {
-      const dayPicker = document.getElementById("dayPicker");
-      const prevDayScroll = dayPicker.scrollLeft;
-      let dayHtml = "";
+    function renderFrame() {
+      const days = [];
       for (let d = 1; d <= 14; d++) {
-        const isSelected = state.selectedDay === d;
-        const isAvailable = window.DAYS && window.DAYS[d] != null;
-        dayHtml += `
-          <button
-            type="button"
-            data-day="${d}"
-            class="tap-target shrink-0 px-3 rounded-lg text-xs font-bold border transition ${
-              isSelected
-                ? "bg-aws text-slate-950 border-aws"
-                : isAvailable
-                  ? "bg-cardbg text-slate-200 border-slate-700 active:bg-slate-800"
-                  : "bg-slate-900/60 text-slate-500 border-slate-800/80"
-            }"
-          >
-            D${d}
+        const loaded = window.DAYS && window.DAYS[d] != null;
+        days.push(`<option value="${d}" ${state.selectedDay === d ? "selected" : ""}>Day ${d}${loaded ? "" : " (not ready)"}</option>`);
+      }
+      document.querySelectorAll(".day-select").forEach(sel => { sel.innerHTML = days.join(""); });
+
+      const isDark = document.documentElement.classList.contains("dark");
+      document.querySelectorAll(".theme-toggle").forEach(btn => { btn.innerHTML = isDark ? ICONS.sun : ICONS.moon; });
+      const themeMeta = document.querySelector('meta[name="theme-color"]');
+      if (themeMeta) themeMeta.setAttribute("content", isDark ? "#1d1c1a" : "#f4efe7");
+
+      const weakCount = StorageStore.readAll().length;
+
+      document.getElementById("bottomTabs").innerHTML = TABS.map(t => `
+        <button type="button" class="tab nav-tab ${state.activeTab === t.id ? "is-active" : ""}" data-tab="${t.id}" aria-current="${state.activeTab === t.id ? "page" : "false"}">
+          ${ICONS[t.id]}
+          <span>${t.label}</span>
+          ${t.id === "weak" && weakCount > 0 ? `<span class="count-dot">${weakCount}</span>` : ""}
+        </button>
+      `).join("");
+
+      document.getElementById("sideTabs").innerHTML = TABS.map(t => `
+        <button type="button" class="side-link nav-tab ${state.activeTab === t.id ? "is-active" : ""}" data-tab="${t.id}">
+          ${ICONS[t.id]}<span>${t.label}</span>
+          ${t.id === "weak" && weakCount > 0 ? `<span class="pill tone-risk badge-right">${weakCount}</span>` : ""}
+        </button>
+      `).join("");
+
+      const lessons = courseDay()?.lessons || [];
+      const showLessons = state.activeTab === "learn" && lessons.length > 0;
+
+      const strip = document.getElementById("lessonStrip");
+      strip.classList.toggle("hidden", !showLessons);
+      if (showLessons) {
+        const prev = strip.scrollLeft;
+        strip.innerHTML = lessons.map((l, i) => `
+          <button type="button" class="chip ${l.id === state.selectedLessonId ? "is-active" : ""}" data-lesson-id="${escapeHtml(l.id)}">
+            ${i + 1}. ${escapeHtml(l.title)}
+          </button>
+        `).join("");
+        strip.scrollLeft = prev;
+        const activeChip = strip.querySelector(".chip.is-active");
+        if (activeChip && activeChip.scrollIntoView) activeChip.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
+
+      document.getElementById("sideLessonsWrap").classList.toggle("hidden", !showLessons);
+      document.getElementById("sideLessons").innerHTML = showLessons ? lessons.map((l, i) => {
+        const steps = l.type === "branching" ? (l.nodes || []) : chainNodes(l);
+        const seen = seenSet(l.id);
+        const done = steps.length > 0 && steps.every(n => seen.has(n.id));
+        return `
+          <button type="button" class="side-link ${l.id === state.selectedLessonId ? "is-active" : ""}" data-lesson-id="${escapeHtml(l.id)}">
+            <span class="num">${done ? ICONS.check : i + 1}</span>
+            <span>${escapeHtml(l.title)}</span>
           </button>
         `;
-      }
-      dayPicker.innerHTML = dayHtml;
-      dayPicker.scrollLeft = prevDayScroll;
-      const activeDayEl = dayPicker.querySelector(`[data-day="${state.selectedDay}"]`);
-      if (activeDayEl && typeof activeDayEl.scrollIntoView === "function") {
-        activeDayEl.scrollIntoView({ behavior: "auto", block: "nearest", inline: "nearest" });
-      }
-
-      const statusLabel = document.getElementById("dayStatusLabel");
-      statusLabel.textContent = courseDay() != null
-        ? `Day ${state.selectedDay} • Ready`
-        : `Day ${state.selectedDay} • View Mode`;
-
-      const lessonWrap = document.getElementById("lessonPickerWrap");
-      const lessonPicker = document.getElementById("lessonPicker");
-      const prevLessonScroll = lessonPicker.scrollLeft;
-
-      if (state.activeTab === "learn" && courseDay() != null) {
-        lessonWrap.classList.remove("hidden");
-        lessonPicker.innerHTML = (courseDay()?.lessons || []).map((lesson, idx) => {
-          const active = lesson.id === state.selectedLessonId;
-          return `
-            <button
-              type="button"
-              data-lesson-id="${escapeHtml(lesson.id)}"
-              class="tap-target shrink-0 px-3.5 py-2 rounded-full text-xs font-semibold border transition ${
-                active
-                  ? "bg-sky-500/20 text-sky-300 border-sky-400"
-                  : "bg-cardbg text-slate-300 border-slate-700 active:bg-slate-800"
-              }"
-            >
-              ${idx + 1}. ${escapeHtml(lesson.title)}
-            </button>
-          `;
-        }).join("");
-        lessonPicker.scrollLeft = prevLessonScroll;
-        const activeLessonEl = lessonPicker.querySelector(`[data-lesson-id="${state.selectedLessonId}"]`);
-        if (activeLessonEl && typeof activeLessonEl.scrollIntoView === "function") {
-          activeLessonEl.scrollIntoView({ behavior: "auto", block: "nearest", inline: "nearest" });
-        }
-      } else {
-        lessonWrap.classList.add("hidden");
-      }
-
-      document.querySelectorAll(".nav-tab").forEach(btn => {
-        const tab = btn.getAttribute("data-tab");
-        if (tab === state.activeTab) {
-          btn.classList.remove("text-slate-400");
-          btn.classList.add("text-aws");
-        } else {
-          btn.classList.remove("text-aws");
-          btn.classList.add("text-slate-400");
-        }
-      });
-
-      const misses = StorageStore.readAll();
-      const badge = document.getElementById("weakBadge");
-      if (misses.length > 0) {
-        badge.textContent = misses.length;
-        badge.classList.remove("hidden");
-      } else {
-        badge.classList.add("hidden");
-      }
+      }).join("") : "";
     }
 
     // =========================================================================
-    // RENDER STEP CARD
+    // FLOWCHART MODEL
+    // chain: lessons with type "linear" (or one side of "beforeAfter")
+    // tree:  lessons with type "branching" (nodes with branches)
+    // Box text comes straight from the lesson data; nothing is added here.
     // =========================================================================
-    function renderNodeCard(node, glossary, options = {}) {
-      const {
-        isCurrentBranch = false,
-        isVisitedBranch = false,
-        showConnector = true,
-        customConnectorLabel = null
-      } = options;
+    function chainNodes(lesson) {
+      if (!lesson) return [];
+      if (lesson.type === "beforeAfter" && lesson.states) {
+        const mode = state.beforeAfterState === "AFTER" ? "AFTER" : "BEFORE";
+        return lesson.states[mode]?.nodes || [];
+      }
+      return lesson.nodes || [];
+    }
 
-      const isExpanded = state.expandedNodeIds.has(node.id);
-      const isDeeperExpanded = state.expandedDeeperNodeIds.has(node.id);
-      const connectorText = customConnectorLabel !== null ? customConnectorLabel : node.connectorLabel;
-      const bodyId = `node-body-${node.id}`;
-      const chevId = `node-chev-${node.id}`;
-      const deeperBodyId = `deeper-body-${node.id}`;
-      const deeperChevId = `deeper-chev-${node.id}`;
+    function buildTree(lesson) {
+      const nodes = lesson.nodes || [];
+      const byId = {};
+      nodes.forEach(n => { byId[n.id] = n; });
+      const edges = [];
+      nodes.forEach(n => (n.branches || []).forEach(b => {
+        if (byId[b.toNodeId]) edges.push({ from: n.id, to: b.toNodeId, label: b.label });
+      }));
 
-      const borderHighlight = isCurrentBranch
-        ? "border-aws ring-1 ring-aws/50 bg-slate-900"
-        : isVisitedBranch
-          ? "border-sky-600/60 bg-cardbg"
-          : "border-slate-800 bg-cardbg";
+      // Row = longest path from the first box (lessons are small, so a simple relax loop is enough)
+      const level = {};
+      nodes.forEach(n => { level[n.id] = 0; });
+      for (let i = 0; i < nodes.length; i++) {
+        edges.forEach(e => {
+          if (level[e.to] < level[e.from] + 1) level[e.to] = level[e.from] + 1;
+        });
+      }
+      const maxLevel = Math.max(0, ...Object.values(level));
 
-      const deeperHtml = node.deeper ? `
-        <div class="border border-slate-800 rounded-lg bg-slate-900/90 overflow-hidden">
-          <button
-            type="button"
-            data-toggle-deeper="${escapeHtml(node.id)}"
-            data-deeper-body="${escapeHtml(deeperBodyId)}"
-            data-deeper-chev="${escapeHtml(deeperChevId)}"
-            aria-expanded="${isDeeperExpanded}"
-            class="tap-target w-full px-3 py-2.5 flex items-center justify-between text-left text-xs font-bold uppercase tracking-wider text-aws active:bg-slate-800"
-          >
-            <span>Go deeper</span>
-            <svg id="${escapeHtml(deeperChevId)}" class="w-4 h-4 text-aws transition-transform ${isDeeperExpanded ? "rotate-180" : ""}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
-            </svg>
-          </button>
-          <div id="${escapeHtml(deeperBodyId)}" class="accordion-body ${isDeeperExpanded ? "open" : ""}">
-            <div class="accordion-inner">
-              <div class="px-3 pb-3 pt-1 border-t border-slate-800/80 text-sm text-slate-200">
-                ${renderWithGlossary(node.deeper, glossary)}
-              </div>
-            </div>
-          </div>
-        </div>
-      ` : "";
+      // Lines that skip a row get invisible waypoints so they go around boxes
+      edges.forEach((e, ei) => {
+        e.points = [e.from];
+        for (let l = level[e.from] + 1; l < level[e.to]; l++) {
+          const wayId = `__way_${ei}_${l}`;
+          level[wayId] = l;
+          e.points.push(wayId);
+        }
+        e.points.push(e.to);
+      });
 
+      // Order each row by the order things are reached from the row above
+      const rows = [];
+      for (let l = 0; l <= maxLevel; l++) rows.push([]);
+      const placed = new Set();
+      const place = (id) => {
+        if (placed.has(id)) return;
+        placed.add(id);
+        rows[level[id]].push(id);
+      };
+      if (nodes[0]) place(nodes[0].id);
+      for (let l = 0; l < maxLevel; l++) {
+        rows[l].forEach(id => {
+          edges.forEach(e => {
+            const at = e.points.indexOf(id);
+            if (at >= 0 && at < e.points.length - 1) place(e.points[at + 1]);
+          });
+        });
+      }
+      nodes.forEach(n => place(n.id)); // anything unreachable still shows
+
+      return { byId, edges, rows };
+    }
+
+    // =========================================================================
+    // RENDER: one box in the flowchart
+    // =========================================================================
+    function nodeTile(node, idx, opts) {
+      const { active, path, seen, kind } = opts;
+      const isDecision = (node.branches || []).length > 1;
+      const cls = [
+        "node",
+        active ? "is-active" : "",
+        path ? "is-path" : "",
+        seen ? "is-seen" : "",
+        isDecision ? "is-decision" : "",
+        node.outcome === "ALLOW" ? "is-allow" : "",
+        node.outcome === "DENY" ? "is-deny" : ""
+      ].filter(Boolean).join(" ");
+      let sub = "";
+      if (isDecision) sub = `<span class="sub">Decision</span>`;
+      if (node.outcome) sub = `<span class="sub">Result: ${escapeHtml(node.outcome)}</span>`;
+      const marker = seen && !active && kind === "chain"
+        ? ICONS.check
+        : escapeHtml(kind === "chain" ? idx + 1 : (node.step != null ? node.step : idx + 1));
       return `
-        <div class="w-full">
-          <div class="rounded-xl border ${borderHighlight} overflow-hidden transition">
-            <button
-              type="button"
-              data-toggle-node="${escapeHtml(node.id)}"
-              data-node-body="${escapeHtml(bodyId)}"
-              data-node-chev="${escapeHtml(chevId)}"
-              aria-expanded="${isExpanded}"
-              class="tap-target w-full text-left px-3.5 py-3 flex items-center gap-3 active:bg-cardhover"
-            >
-              <span class="shrink-0 w-7 h-7 rounded-full border text-xs font-bold flex items-center justify-center ${getStepRingClasses(node.connectorType)}">
-                ${escapeHtml(node.step)}
-              </span>
-              <div class="flex-1 min-w-0">
-                <div class="font-bold text-slate-100 text-[15px] leading-snug">
-                  ${escapeHtml(node.title)}
-                </div>
-                <div class="text-slate-300 text-sm mt-0.5 leading-snug">
-                  ${renderWithGlossary(node.plainAction, glossary)}
-                </div>
-              </div>
-              <svg id="${escapeHtml(chevId)}" class="w-5 h-5 text-slate-400 shrink-0 transition-transform ${isExpanded ? "rotate-180" : ""}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
-              </svg>
-            </button>
-
-            <div id="${escapeHtml(bodyId)}" class="accordion-body ${isExpanded ? "open" : ""}">
-              <div class="accordion-inner">
-                <div class="px-3.5 pb-4 pt-2 border-t border-slate-800/90 space-y-2.5 text-sm">
-                  <div class="bg-slate-900/90 rounded-lg p-3 border border-slate-800">
-                    <div class="text-[11px] font-bold uppercase tracking-wider text-sky-400 mb-1">In Plain English</div>
-                    <p class="text-slate-200">${renderWithGlossary(node.simple, glossary)}</p>
-                  </div>
-
-                  <div class="bg-slate-900/90 rounded-lg p-3 border border-slate-800">
-                    <div class="text-[11px] font-bold uppercase tracking-wider text-purple-400 mb-1">Real-World Analogy</div>
-                    <p class="text-slate-200">${renderWithGlossary(node.analogy, glossary)}</p>
-                  </div>
-
-                  <div class="bg-slate-900/90 rounded-lg p-3 border border-slate-800">
-                    <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">AWS Example</div>
-                    <p class="text-slate-200">${renderWithGlossary(node.example, glossary)}</p>
-                  </div>
-
-                  <div class="bg-emerald-950/40 rounded-lg p-3 border border-emerald-800/50">
-                    <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-400 mb-1">Exam Tip</div>
-                    <p class="text-emerald-100">${renderWithGlossary(node.examTip, glossary)}</p>
-                  </div>
-
-                  <div class="bg-rose-950/40 rounded-lg p-3 border border-rose-800/50">
-                    <div class="text-[11px] font-bold uppercase tracking-wider text-rose-400 mb-1">Common Exam Trap</div>
-                    <p class="text-rose-100">${renderWithGlossary(node.trap, glossary)}</p>
-                  </div>
-
-                  ${deeperHtml}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          ${showConnector && connectorText ? `
-            <div class="flex flex-col items-center py-1.5">
-              <div class="w-0.5 h-3 bg-slate-700"></div>
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-medium border ${getConnectorBadgeClasses(node.connectorType)}">
-                ${escapeHtml(connectorText)}
-              </span>
-              <div class="flex flex-col items-center">
-                <div class="w-0.5 h-2.5 bg-slate-700"></div>
-                <svg class="w-3.5 h-3.5 text-slate-500 -mt-1" fill="currentColor" viewBox="0 0 20 20">
-                  <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/>
-                </svg>
-              </div>
-            </div>
-          ` : ""}
-        </div>
+        <button type="button" class="${cls}" data-node-id="${escapeHtml(node.id)}" aria-pressed="${active ? "true" : "false"}">
+          <span class="n">${marker}</span>
+          <span class="t">${escapeHtml(node.title)}${sub}</span>
+        </button>
       `;
     }
 
     // =========================================================================
-    // RENDER BRANCHING FLOW
+    // RENDER: flow canvas (boxes only; lines are drawn by layoutFlow after paint)
     // =========================================================================
-    function renderBranchingFlow(lesson) {
-      ensureBranchInit(lesson);
-      const nodeMap = {};
-      lesson.nodes.forEach(n => { nodeMap[n.id] = n; });
-
-      const currentNode = nodeMap[state.branchCurrentNodeId] || lesson.nodes[0];
-      const presets = Array.isArray(lesson.presets) ? lesson.presets : [];
-
-      let statusBannerHtml = "";
-      if (currentNode) {
-        const isTerminal = !currentNode.branches || currentNode.branches.length === 0;
-        const outcome = isTerminal ? currentNode.outcome : null;
-
-        let badgeClass = "bg-sky-950/70 border-sky-700/60 text-sky-200";
-        let stateTag = `STEP ${currentNode.step}`;
-        if (outcome === "DENY") {
-          badgeClass = "bg-rose-950/80 border-rose-600 text-rose-200";
-          stateTag = "RESULT: DENY";
-        } else if (outcome === "ALLOW") {
-          badgeClass = "bg-emerald-950/80 border-emerald-600 text-emerald-200";
-          stateTag = "RESULT: ALLOW";
-        }
-
-        statusBannerHtml = `
-          <div class="rounded-xl border p-3.5 mb-3 ${badgeClass}">
-            <div class="flex items-center justify-between gap-2 mb-1">
-              <span class="text-[11px] font-extrabold uppercase tracking-wider">${escapeHtml(stateTag)}</span>
-              ${state.branchVisitedIds.length > 1 ? `
-                <button type="button" id="resetBranchBtn" class="tap-target px-2.5 py-1 rounded-lg bg-slate-900/80 border border-slate-700 text-xs font-semibold text-slate-200 active:bg-slate-800">
-                  Reset Flow
-                </button>
-              ` : ""}
-            </div>
-            <div class="font-bold text-base text-white">${escapeHtml(currentNode.title)}</div>
-            <p class="text-sm mt-0.5 opacity-95">${escapeHtml(currentNode.plainAction)}</p>
+    function renderFlowCanvas(lesson) {
+      const seen = seenSet(lesson.id);
+      if (lesson.type === "branching") {
+        ensureBranchInit(lesson);
+        const tree = buildTree(lesson);
+        const pathSet = new Set(state.branchVisitedIds);
+        const rowsHtml = tree.rows.map(row => `
+          <div class="flow-row">
+            ${row.map(id => {
+              const node = tree.byId[id];
+              if (!node) return `<div class="slot" data-way-id="${escapeHtml(id)}"></div>`;
+              return `<div class="slot">${nodeTile(node, 0, {
+                active: id === state.branchCurrentNodeId,
+                path: pathSet.has(id),
+                seen: seen.has(id),
+                kind: "tree"
+              })}</div>`;
+            }).join("")}
           </div>
-        `;
+        `).join("");
+        return `<div class="flow" id="flow" data-kind="tree"><svg class="edges" id="flowEdges"></svg><div class="flow-tree">${rowsHtml}</div></div>`;
       }
 
-      const presetHtml = presets.length ? `
-        <div class="bg-cardbg border border-slate-800 rounded-xl p-3.5 mb-4">
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-xs font-bold uppercase tracking-wider text-aws">Run a request</span>
-            <span class="text-xs text-slate-400">Tap a preset</span>
-          </div>
-          <div class="flex flex-col gap-2">
-            ${presets.map(p => {
-              const active = state.branchSelectedPresetId === p.id;
-              return `
-                <button
-                  type="button"
-                  data-run-preset="${escapeHtml(p.id)}"
-                  class="tap-target w-full text-left px-3 py-2.5 rounded-lg border text-sm transition ${
-                    active
-                      ? "bg-awsdim/60 border-aws text-amber-100"
-                      : "bg-slate-900/90 border-slate-800 text-slate-200 active:bg-slate-800"
-                  }"
-                >
-                  <div class="font-semibold">${escapeHtml(p.label)}</div>
-                  <div class="text-xs text-slate-400 mt-0.5">${escapeHtml(p.description)}</div>
-                </button>
-              `;
-            }).join("")}
+      const nodes = chainNodes(lesson);
+      const activeIdx = Math.max(0, nodes.findIndex(n => n.id === state.activeNodeId));
+      const tiles = nodes.map((node, idx) => nodeTile(node, idx, {
+        active: idx === activeIdx,
+        path: idx < activeIdx,
+        seen: seen.has(node.id),
+        kind: "chain"
+      })).join("");
+      return `<div class="flow" id="flow" data-kind="chain"><svg class="edges" id="flowEdges"></svg><div class="flow-chain" id="flowChain">${tiles}</div></div>`;
+    }
+
+    // =========================================================================
+    // LAYOUT: place step boxes in a winding path and draw the connecting lines
+    // =========================================================================
+    let lastFlowWidth = 0;
+    function chainColumns(width) {
+      if (width < 300) return 1;
+      if (width < 560) return 2;
+      if (width < 760) return 3;
+      return 4;
+    }
+
+    function layoutFlow() {
+      const flow = document.getElementById("flow");
+      const svgEl = document.getElementById("flowEdges");
+      if (!flow || !svgEl) return;
+      const lesson = getActiveLesson();
+      if (!lesson) return;
+      lastFlowWidth = flow.clientWidth;
+
+      const box = (el) => {
+        const base = flow.getBoundingClientRect();
+        const r = el.getBoundingClientRect();
+        // Ignore the little lift on the active box so lines stay steady
+        const lift = el.classList.contains("is-active") ? 3 : 0;
+        return {
+          left: r.left - base.left, right: r.right - base.left,
+          top: r.top - base.top + lift, bottom: r.bottom - base.top + lift,
+          cx: r.left - base.left + r.width / 2, cy: r.top - base.top + r.height / 2 + lift
+        };
+      };
+
+      let pathsHtml = "";
+      let labelsHtml = "";
+      const marker = `
+        <defs>
+          <marker id="arrowMuted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M1 1L9 5L1 9" fill="none" stroke="var(--line-strong)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <marker id="arrowAccent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M1 1L9 5L1 9" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>`;
+
+      if (flow.dataset.kind === "chain") {
+        const chain = document.getElementById("flowChain");
+        const tiles = [...chain.querySelectorAll(".node")];
+        const cols = Math.min(chainColumns(chain.clientWidth), Math.max(1, tiles.length));
+        chain.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+        tiles.forEach((tile, i) => {
+          const row = Math.floor(i / cols);
+          const inRow = i % cols;
+          const col = row % 2 === 0 ? inRow : cols - 1 - inRow;
+          tile.style.gridRow = String(row + 1);
+          tile.style.gridColumn = String(col + 1);
+        });
+
+        const activeIdx = tiles.findIndex(t => t.classList.contains("is-active"));
+        for (let i = 0; i < tiles.length - 1; i++) {
+          const a = box(tiles[i]);
+          const b = box(tiles[i + 1]);
+          let d;
+          if (Math.abs(a.top - b.top) < 4) {
+            // Same row: straight line between the facing sides
+            const goingRight = b.cx > a.cx;
+            const y = Math.min(a.top, b.top) + 32;
+            const sx = goingRight ? a.right + 4 : a.left - 4;
+            const ex = goingRight ? b.left - 6 : b.right + 6;
+            d = `M${sx},${y} L${ex},${y}`;
+          } else {
+            // Turn to the next row: drop down from the bottom
+            const sy = a.bottom + 7;
+            const ey = b.top - 6;
+            const my = (sy + ey) / 2;
+            d = `M${a.cx},${sy} C${a.cx},${my} ${b.cx},${my} ${b.cx},${ey}`;
+          }
+          const cls = i < activeIdx ? "edge is-path" : i === activeIdx ? "edge is-next" : "edge";
+          const mk = i <= activeIdx ? "arrowAccent" : "arrowMuted";
+          pathsHtml += `<path class="${cls}" d="${d}" marker-end="url(#${mk})"/>`;
+        }
+      } else {
+        const tree = buildTree(lesson);
+        const pathIds = state.branchVisitedIds;
+        const onPath = (from, to) => {
+          for (let i = 0; i < pathIds.length - 1; i++) {
+            if (pathIds[i] === from && pathIds[i + 1] === to) return true;
+          }
+          return false;
+        };
+        const esc = (s) => (window.CSS && CSS.escape ? CSS.escape(s) : s);
+        const elFor = (id) => flow.querySelector(`[data-node-id="${esc(id)}"]`) || flow.querySelector(`[data-way-id="${esc(id)}"]`);
+
+        tree.edges.forEach(e => {
+          const pts = e.points.map(id => {
+            const el = elFor(id);
+            return el ? { isWay: !tree.byId[id], ...box(el) } : null;
+          });
+          if (pts.some(p => !p)) return;
+          let d = "";
+          let firstMid = null;
+          for (let i = 0; i < pts.length - 1; i++) {
+            const p = pts[i];
+            const q = pts[i + 1];
+            const sx = p.cx;
+            const sy = p.isWay ? p.cy : p.bottom + 7;
+            const ex = q.cx;
+            const ey = q.isWay ? q.cy : q.top - 6;
+            const my = (sy + ey) / 2;
+            d += `${i === 0 ? "M" : "L"}${sx},${sy} C${sx},${my} ${ex},${my} ${ex},${ey} `;
+            if (i === 0) firstMid = { x: (sx + ex) / 2, y: my };
+          }
+          const taken = onPath(e.from, e.to);
+          const isNext = !taken && e.from === state.branchCurrentNodeId;
+          const cls = taken ? "edge is-path" : isNext ? "edge is-next" : "edge";
+          pathsHtml += `<path class="${cls}" d="${d}" marker-end="url(#${taken || isNext ? "arrowAccent" : "arrowMuted"})"/>`;
+          if (e.label && firstMid) {
+            labelsHtml += `<span class="edge-label ${taken ? "is-path" : ""}" style="left:${firstMid.x}px;top:${firstMid.y}px">${escapeHtml(e.label)}</span>`;
+          }
+        });
+      }
+
+      svgEl.setAttribute("viewBox", `0 0 ${flow.clientWidth} ${flow.clientHeight}`);
+      svgEl.innerHTML = marker + pathsHtml;
+      flow.querySelectorAll(".edge-label").forEach(el => el.remove());
+      if (labelsHtml) flow.insertAdjacentHTML("beforeend", labelsHtml);
+    }
+
+    let resizeObserver = null;
+    function watchFlowSize() {
+      const flow = document.getElementById("flow");
+      if (!flow) return;
+      if (!resizeObserver && "ResizeObserver" in window) {
+        resizeObserver = new ResizeObserver(() => {
+          const f = document.getElementById("flow");
+          if (f && Math.abs(f.clientWidth - lastFlowWidth) > 1) layoutFlow();
+        });
+      }
+      if (resizeObserver) {
+        resizeObserver.disconnect();
+        resizeObserver.observe(flow);
+      } else {
+        window.onresize = () => layoutFlow();
+      }
+    }
+
+    // =========================================================================
+    // RENDER: detail panel for the selected box
+    // =========================================================================
+    function renderDetail(lesson) {
+      const glossary = lesson.glossary;
+      const isTree = lesson.type === "branching";
+      let node;
+      let position = "";
+      let backDisabled;
+      let nextHtml;
+
+      if (isTree) {
+        node = (lesson.nodes || []).find(n => n.id === state.branchCurrentNodeId) || lesson.nodes[0];
+        position = `Step ${state.branchVisitedIds.length} on this path`;
+        backDisabled = state.branchVisitedIds.length <= 1;
+        nextHtml = node && node.outcome
+          ? `<button type="button" class="btn btn-primary" id="resetBranchBtn">Start again</button>`
+          : `<button type="button" class="btn" disabled>Pick a way above</button>`;
+      } else {
+        const nodes = chainNodes(lesson);
+        const idx = Math.max(0, nodes.findIndex(n => n.id === state.activeNodeId));
+        node = nodes[idx];
+        position = `Step ${idx + 1} of ${nodes.length}`;
+        backDisabled = idx === 0;
+        const nextNode = nodes[idx + 1];
+        nextHtml = nextNode
+          ? `<button type="button" class="btn btn-primary" id="stepNextBtn"><span>Next: ${escapeHtml(nextNode.title)}</span>${ICONS.arrowRight}</button>`
+          : `<button type="button" class="btn btn-primary" data-test-lesson="${escapeHtml(lesson.id)}">Test me on this lesson</button>`;
+      }
+      if (!node) return `<div class="card detail">No steps in this lesson yet.</div>`;
+
+      const full = state.learningMode === "full";
+      const exampleText = String(node.example || "");
+      const exampleHtml = exampleText.trim().startsWith("{")
+        ? `<pre>${escapeHtml(exampleText)}</pre>`
+        : `<p>${renderWithGlossary(exampleText, glossary)}</p>`;
+
+      const branchesHtml = isTree && (node.branches || []).length ? `
+        <div class="stack-sm">
+          <div class="label">Which way does it go?</div>
+          <div class="choices">
+            ${node.branches.map(br => `
+              <button type="button" class="choice" data-branch-to="${escapeHtml(br.toNodeId)}">
+                <span>${escapeHtml(br.label)}</span>${ICONS.arrowRight}
+              </button>
+            `).join("")}
           </div>
         </div>
       ` : "";
 
-      let pathHtml = "";
-      state.branchVisitedIds.forEach((nodeId, idx) => {
-        const node = nodeMap[nodeId];
-        if (!node) return;
-        const isLastInPath = idx === state.branchVisitedIds.length - 1;
-        const nextNodeId = state.branchVisitedIds[idx + 1];
-
-        let chosenBranchLabel = null;
-        if (!isLastInPath && node.branches) {
-          const taken = node.branches.find(b => b.toNodeId === nextNodeId);
-          if (taken) chosenBranchLabel = taken.label;
-        }
-
-        pathHtml += renderNodeCard(node, lesson.glossary, {
-          isCurrentBranch: isLastInPath,
-          isVisitedBranch: !isLastInPath,
-          showConnector: !isLastInPath,
-          customConnectorLabel: chosenBranchLabel
-        });
-
-        if (isLastInPath && node.branches && node.branches.length > 0) {
-          pathHtml += `
-            <div class="my-2 pl-3 border-l-2 border-aws/70 space-y-2">
-              <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Next Step / Branch:</div>
-              <div class="grid grid-cols-1 gap-2">
-                ${node.branches.map(br => `
-                  <button
-                    type="button"
-                    data-branch-to="${escapeHtml(br.toNodeId)}"
-                    class="tap-target w-full flex items-center justify-between gap-2 px-3.5 py-3 rounded-xl bg-slate-900 border border-slate-700 text-left text-sm font-semibold text-slate-100 active:bg-slate-800"
-                  >
-                    <span>${escapeHtml(br.label)}</span>
-                    <span class="text-xs text-sky-400 font-semibold">Go</span>
-                  </button>
-                `).join("")}
-              </div>
-            </div>
-          `;
-        }
-
-        if (isLastInPath && (!node.branches || node.branches.length === 0) && node.outcome) {
-          const isDeny = node.outcome === "DENY";
-          pathHtml += `
-            <div class="mt-3 flex items-center justify-center">
-              <span class="px-4 py-1.5 rounded-full text-xs font-extrabold tracking-wider uppercase border ${
-                isDeny
-                  ? "bg-rose-950 text-rose-300 border-rose-600"
-                  : "bg-emerald-950 text-emerald-300 border-emerald-600"
-              }">
-                ${escapeHtml(node.outcome)}
-              </span>
-            </div>
-          `;
-        }
-      });
+      const outcomeHtml = node.outcome
+        ? `<span class="pill ${node.outcome === "DENY" ? "tone-risk" : "tone-ok"}">Result: ${escapeHtml(node.outcome)}</span>`
+        : "";
 
       return `
-        ${presetHtml}
-        ${statusBannerHtml}
-        <div class="space-y-0.5">
-          ${pathHtml}
+        <div class="card detail fade-in" id="detailPanel" aria-live="polite">
+          <div class="detail-top">
+            <span class="tiny muted">${escapeHtml(position)}</span>
+            <div class="seg" role="group" aria-label="Learning mode">
+              <button type="button" data-mode="simple" class="${!full ? "is-on" : ""}" aria-pressed="${!full}">Simple</button>
+              <button type="button" data-mode="full" class="${full ? "is-on" : ""}" aria-pressed="${full}">Full</button>
+            </div>
+          </div>
+
+          <div class="stack">
+            <div>
+              ${outcomeHtml}
+              <h2 style="${outcomeHtml ? "margin-top: 8px;" : ""}">${escapeHtml(node.title)}</h2>
+              <p class="lead">${renderWithGlossary(node.plainAction, glossary)}</p>
+            </div>
+
+            ${branchesHtml}
+
+            ${node.analogy ? `
+              <div class="block picture">
+                <span class="label">Picture it</span>
+                <p>${renderWithGlossary(node.analogy, glossary)}</p>
+              </div>` : ""}
+
+            ${node.simple ? `
+              <div>
+                <span class="label">What it is</span>
+                <p style="margin-top: 2px;">${renderWithGlossary(node.simple, glossary)}</p>
+              </div>` : ""}
+
+            ${node.examTip ? `
+              <div class="block tip">
+                <span class="label">Exam tip</span>
+                <p>${renderWithGlossary(node.examTip, glossary)}</p>
+              </div>` : ""}
+
+            ${full && node.example ? `
+              <div class="block">
+                <span class="label">Example in AWS</span>
+                ${exampleHtml}
+              </div>` : ""}
+
+            ${full && node.trap ? `
+              <div class="block trap">
+                <span class="label">Exam trap</span>
+                <p>${renderWithGlossary(node.trap, glossary)}</p>
+              </div>` : ""}
+          </div>
+
+          ${full && node.deeper ? `
+            <div class="deeper">
+              <button type="button" class="reveal-toggle" id="deeperToggle" aria-expanded="${state.deeperOpen}">
+                <span>Go deeper</span>
+                ${chevron("deeperChev", state.deeperOpen)}
+              </button>
+              <div class="reveal ${state.deeperOpen ? "open" : ""}" id="deeperBody">
+                <div><p class="deeper-body">${renderWithGlossary(node.deeper, glossary)}</p></div>
+              </div>
+            </div>` : ""}
+
+          ${!full ? `<p class="tiny muted" style="margin-top: 14px;">Switch to Full for the AWS example, the exam trap and the deep dive.</p>` : ""}
+
+          <div class="detail-nav">
+            <button type="button" class="btn" id="stepBackBtn" ${backDisabled ? "disabled" : ""}>${ICONS.arrowLeft}Back</button>
+            ${nextHtml}
+          </div>
+          <div class="kbd-hint"><kbd>&larr;</kbd> <kbd>&rarr;</kbd> to move between steps</div>
         </div>
       `;
     }
@@ -771,116 +1283,106 @@
     // =========================================================================
     function renderLearnTab() {
       const lesson = getActiveLesson();
-      if (!lesson) return `<p class="text-slate-400">No lesson found.</p>`;
+      if (!lesson) return `<p class="muted">No lesson found.</p>`;
+      const lessons = courseDay()?.lessons || [];
+      const lessonNo = lessons.findIndex(l => l.id === lesson.id) + 1;
+      const isTree = lesson.type === "branching";
 
-      const storyHtml = `
-        <section class="bg-cardbg border border-slate-800 rounded-2xl p-4 mb-4">
-          <div class="text-xs font-bold uppercase tracking-wider text-aws mb-1">Lesson Overview</div>
-          <h1 class="text-lg font-extrabold text-white mb-2">${escapeHtml(lesson.title)}</h1>
-          <p class="text-slate-200 text-[15px] leading-relaxed mb-3">
-            ${renderWithGlossary(lesson.story, lesson.glossary)}
-          </p>
-          <div class="bg-slate-900/90 border-l-4 border-sky-400 rounded-r-xl p-3 text-sm text-slate-200">
-            <span class="font-bold text-sky-300">Analogy: </span>
-            ${renderWithGlossary(lesson.analogy, lesson.glossary)}
-          </div>
-          <div class="mt-2.5 text-xs text-slate-400">
-            Tap any <span class="glossary-term" role="button" tabindex="0" data-term="Glossary Term" data-plain="Tap any underlined term to open a quick plain-English definition.">underlined term</span> for a definition, or tap a step card to expand.
-          </div>
-        </section>
-      `;
-
-      let toggleHtml = "";
-      let flowHtml = "";
-
-      if (lesson.type === "beforeAfter" && lesson.states && lesson.states.BEFORE && lesson.states.AFTER) {
-        const activeMode = state.beforeAfterState === "AFTER" ? "AFTER" : "BEFORE";
-        const stateObj = lesson.states[activeMode];
-
-        toggleHtml = `
-          <section class="mb-4">
-            <div class="grid grid-cols-2 gap-2 bg-slate-900 p-1.5 rounded-xl border border-slate-800">
-              <button
-                type="button"
-                data-ba-mode="BEFORE"
-                class="tap-target rounded-lg font-bold text-sm transition ${
-                  activeMode === "BEFORE"
-                    ? "bg-rose-600 text-white shadow"
-                    : "text-slate-400 active:bg-slate-800"
-                }"
-              >
-                BEFORE
-              </button>
-              <button
-                type="button"
-                data-ba-mode="AFTER"
-                class="tap-target rounded-lg font-bold text-sm transition ${
-                  activeMode === "AFTER"
-                    ? "bg-emerald-600 text-white shadow"
-                    : "text-slate-400 active:bg-slate-800"
-                }"
-              >
-                AFTER
-              </button>
-            </div>
-            <div class="mt-2.5 px-3.5 py-2.5 rounded-xl border text-sm ${
-              activeMode === "BEFORE"
-                ? "bg-rose-950/30 border-rose-800/60 text-rose-200"
-                : "bg-emerald-950/30 border-emerald-800/60 text-emerald-200"
-            }">
-              ${renderWithGlossary(stateObj.summary, lesson.glossary)}
-            </div>
-          </section>
-        `;
-
-        const nodes = stateObj.nodes || [];
-        flowHtml = nodes.map((node, idx) =>
-          renderNodeCard(node, lesson.glossary, { showConnector: idx < nodes.length - 1 })
-        ).join("");
-      } else if (lesson.type === "branching") {
-        flowHtml = renderBranchingFlow(lesson);
+      if (!isTree) {
+        const nodes = chainNodes(lesson);
+        if (!nodes.some(n => n.id === state.activeNodeId)) state.activeNodeId = nodes[0]?.id || null;
+        markSeen(lesson.id, state.activeNodeId);
       } else {
-        const nodes = lesson.nodes || [];
-        flowHtml = nodes.map((node, idx) =>
-          renderNodeCard(node, lesson.glossary, { showConnector: idx < nodes.length - 1 })
-        ).join("");
+        ensureBranchInit(lesson);
+        markSeen(lesson.id, state.branchCurrentNodeId);
       }
 
+      const steps = isTree ? (lesson.nodes || []) : chainNodes(lesson);
+      const seen = seenSet(lesson.id);
+      const seenCount = steps.filter(n => seen.has(n.id)).length;
+
+      const hasBA = lesson.type === "beforeAfter" && lesson.states && lesson.states.BEFORE && lesson.states.AFTER;
+      const baToggle = hasBA ? `
+        <div class="seg" role="group" aria-label="Before or after">
+          <button type="button" data-ba-mode="BEFORE" class="${state.beforeAfterState !== "AFTER" ? "is-on" : ""}">Before</button>
+          <button type="button" data-ba-mode="AFTER" class="${state.beforeAfterState === "AFTER" ? "is-on" : ""}">After</button>
+        </div>
+      ` : "";
+      const baSummary = hasBA ? `
+        <p class="small muted" style="margin-bottom: 10px;">${renderWithGlossary(lesson.states[state.beforeAfterState === "AFTER" ? "AFTER" : "BEFORE"].summary, lesson.glossary)}</p>
+      ` : "";
+
+      const presets = isTree && Array.isArray(lesson.presets) ? lesson.presets : [];
+      const presetsHtml = presets.length ? `
+        <div style="margin-top: 14px;">
+          <div class="label">Watch a request go through</div>
+          <div class="presets">
+            ${presets.map(p => `
+              <button type="button" class="chip ${state.branchSelectedPresetId === p.id ? "is-active" : ""}" data-run-preset="${escapeHtml(p.id)}" title="${escapeHtml(p.description)}">
+                ${escapeHtml(p.label)}
+              </button>
+            `).join("")}
+          </div>
+        </div>
+      ` : "";
+
+      const legend = isTree
+        ? `<div class="legend"><span><i class="p"></i>Path taken</span><span><i class="d"></i>Where it can go next</span><span><i></i>Other paths</span></div>`
+        : `<div class="legend"><span><i class="p"></i>Done</span><span><i class="d"></i>Up next</span><span>Tap any box to jump to it</span></div>`;
+
       const pickCardsHtml = (lesson.pickXoverY || []).map(item => `
-        <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 space-y-1.5">
-          <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Need</div>
-          <div class="text-sm text-slate-200 font-medium">${renderWithGlossary(item.need, lesson.glossary)}</div>
-          <div class="text-xs font-bold uppercase tracking-wider text-emerald-400 pt-1">Pick</div>
-          <div class="text-sm font-bold text-emerald-200">${renderWithGlossary(item.pick, lesson.glossary)}</div>
-          <div class="text-xs font-bold uppercase tracking-wider text-sky-400 pt-1">Why</div>
-          <div class="text-sm text-slate-300">${renderWithGlossary(item.why, lesson.glossary)}</div>
+        <div class="pick-card">
+          <div class="pick-line"><span class="label">Need</span><span>${renderWithGlossary(item.need, lesson.glossary)}</span></div>
+          <div class="pick-line"><span class="label" style="color: var(--ok);">Pick</span><span style="font-weight: 650;">${renderWithGlossary(item.pick, lesson.glossary)}</span></div>
+          <div class="pick-line"><span class="label">Why</span><span class="muted">${renderWithGlossary(item.why, lesson.glossary)}</span></div>
         </div>
       `).join("");
 
-      const endSectionHtml = `
-        <section class="mt-6 bg-cardbg border border-slate-800 rounded-2xl p-4">
-          <div class="flex items-center gap-2 mb-3">
-            <span class="px-2 py-0.5 rounded bg-awsdim text-aws text-xs font-extrabold uppercase">Quick Choice</span>
-            <h2 class="font-bold text-base text-white">Pick X over Y</h2>
-          </div>
-          <div class="space-y-3 mb-4">
-            ${pickCardsHtml}
-          </div>
-          <button
-            type="button"
-            data-test-lesson="${escapeHtml(lesson.id)}"
-            class="tap-target w-full py-3.5 px-4 rounded-xl bg-aws text-slate-950 font-extrabold text-base shadow-lg active:opacity-90"
-          >
-            Test me on this lesson
-          </button>
-        </section>
-      `;
-
       return `
-        ${storyHtml}
-        ${toggleHtml}
-        <section aria-label="Lesson Flowchart">${flowHtml}</section>
-        ${endSectionHtml}
+        <section class="lesson-head">
+          <div class="tiny muted">Day ${escapeHtml(state.selectedDay)} &middot; Lesson ${lessonNo} of ${lessons.length}</div>
+          <h1>${escapeHtml(lesson.title)}</h1>
+          ${lesson.analogy ? `<div class="big-picture"><b>Big picture.</b> ${renderWithGlossary(lesson.analogy, lesson.glossary)}</div>` : ""}
+        </section>
+
+        <div class="lesson-grid">
+          <section class="card canvas-card" aria-label="Lesson flowchart">
+            <div class="canvas-top">
+              <span class="label">${isTree ? "Follow the decision" : "Tap a box to learn it"}</span>
+              <span class="pill tone-plain">${seenCount} of ${steps.length} seen</span>
+              ${baToggle}
+            </div>
+            ${baSummary}
+            ${renderFlowCanvas(lesson)}
+            ${legend}
+            ${presetsHtml}
+          </section>
+
+          <div class="detail-wrap">
+            ${renderDetail(lesson)}
+          </div>
+        </div>
+
+        <section class="card overview">
+          <button type="button" class="reveal-toggle" id="overviewToggle" aria-expanded="${state.overviewOpen}">
+            <span>Lesson overview</span>
+            ${chevron("overviewChev", state.overviewOpen)}
+          </button>
+          <div class="reveal ${state.overviewOpen ? "open" : ""}" id="overviewBody">
+            <div><p style="padding-bottom: 14px;">${renderWithGlossary(lesson.story, lesson.glossary)}</p></div>
+          </div>
+        </section>
+
+        ${pickCardsHtml ? `
+          <section class="card pad quick">
+            <h2 style="font-size: 18px;">Quick choice</h2>
+            <p class="small muted" style="margin: 2px 0 12px;">Which one fits the need?</p>
+            <div class="stack-sm">${pickCardsHtml}</div>
+            <button type="button" class="btn btn-primary btn-block" style="margin-top: 14px;" data-test-lesson="${escapeHtml(lesson.id)}">Test me on this lesson</button>
+          </section>
+        ` : ""}
+
+        <p class="tiny muted" style="margin-top: 14px; text-align: center;">Words with a dotted underline open a short meaning.</p>
       `;
     }
 
@@ -890,7 +1392,7 @@
     function renderCompareTab() {
       const items = courseDay()?.compare || [];
       if (!items.length) {
-        return `<div class="bg-cardbg border border-slate-800 rounded-2xl p-5 text-slate-300">No comparison cards available for this day yet.</div>`;
+        return `<div class="card pad muted">No comparison cards for this day yet.</div>`;
       }
 
       const cardsHtml = items.map((item, idx) => {
@@ -898,50 +1400,38 @@
         const bodyId = `compare-body-${idx}`;
         const chevId = `compare-chev-${idx}`;
         return `
-          <article class="bg-cardbg border border-slate-800 rounded-2xl overflow-hidden">
-            <div class="p-4 space-y-3">
+          <article class="card pad">
+            <div class="need-to-pick">
               <div>
-                <span class="inline-block px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[11px] font-bold uppercase tracking-wider">Need</span>
-                <p class="text-slate-100 font-semibold text-[15px] mt-1">${escapeHtml(item.need)}</p>
+                <span class="label">Need</span>
+                <p style="font-weight: 600; margin-top: 2px;">${escapeHtml(item.need)}</p>
               </div>
-
-              <div class="flex items-center justify-center py-0.5">
-                ${ICON_DOWN}
+              <div class="arrow-down">${ICONS.arrowDown}</div>
+              <div class="pick-box">
+                <span class="label">Pick</span>
+                <p>${escapeHtml(item.pick)}</p>
               </div>
-
-              <div class="bg-emerald-950/40 border border-emerald-800/60 rounded-xl p-3">
-                <span class="inline-block text-emerald-400 text-[11px] font-extrabold uppercase tracking-wider">Pick</span>
-                <p class="text-emerald-200 font-bold text-base mt-0.5">${escapeHtml(item.pick)}</p>
-              </div>
-
-              <div>
-                <span class="inline-block text-sky-400 text-[11px] font-extrabold uppercase tracking-wider">Why</span>
-                <p class="text-slate-200 text-sm mt-0.5">${escapeHtml(item.why)}</p>
-              </div>
+              <p class="small muted">${escapeHtml(item.why)}</p>
             </div>
-
-            <div class="border-t border-slate-800">
+            <div style="border-top: 1px solid var(--line); margin-top: 12px;">
               <button
                 type="button"
+                class="reveal-toggle"
                 data-toggle-compare="${idx}"
                 data-compare-body="${escapeHtml(bodyId)}"
                 data-compare-chev="${escapeHtml(chevId)}"
                 aria-expanded="${isRevealed}"
-                class="tap-target w-full px-4 py-3 flex items-center justify-between text-left text-sm font-semibold text-amber-300 bg-slate-900/60 active:bg-slate-800"
               >
-                <span>Why other options are wrong</span>
-                <svg id="${escapeHtml(chevId)}" class="w-4 h-4 transition-transform ${isRevealed ? "rotate-180" : ""}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
-                </svg>
+                <span class="small">Why the other options are wrong</span>
+                ${chevron(chevId, isRevealed)}
               </button>
-
-              <div id="${escapeHtml(bodyId)}" class="accordion-body ${isRevealed ? "open" : ""}">
-                <div class="accordion-inner">
-                  <div class="p-4 pt-2 space-y-2.5 bg-slate-950/60">
+              <div id="${escapeHtml(bodyId)}" class="reveal ${isRevealed ? "open" : ""}">
+                <div>
+                  <div class="stack-sm" style="padding-bottom: 2px;">
                     ${(item.wrongOptions || []).map(wo => `
-                      <div class="rounded-xl bg-rose-950/30 border border-rose-900/60 p-3">
-                        <div class="font-bold text-rose-300 text-sm flex items-center gap-1.5">${ICON_X}<span>${escapeHtml(wo.name)}</span></div>
-                        <p class="text-slate-300 text-sm mt-1">${escapeHtml(wo.whyWrong)}</p>
+                      <div class="wrong-item small">
+                        <b>${escapeHtml(wo.name)}</b>
+                        <p style="margin-top: 2px;">${escapeHtml(wo.whyWrong)}</p>
                       </div>
                     `).join("")}
                   </div>
@@ -953,13 +1443,11 @@
       }).join("");
 
       return `
-        <div class="mb-3">
-          <h1 class="text-lg font-extrabold text-white">Compare Options</h1>
-          <p class="text-sm text-slate-400">Match the requirement to the right choice, then inspect why alternatives fail.</p>
+        <div class="page-head">
+          <h1>Compare</h1>
+          <p class="small muted">Read the need, guess the pick, then check why the others don't fit.</p>
         </div>
-        <div class="space-y-4">
-          ${cardsHtml}
-        </div>
+        <div class="list two">${cardsHtml}</div>
       `;
     }
 
@@ -969,13 +1457,13 @@
     function renderQuizTab() {
       const questions = getQuizQuestions();
       if (!questions.length) {
-        const emptyMsg = state.quizFilterLessonId ? "No questions yet" : "No quiz questions available.";
+        const emptyMsg = state.quizFilterLessonId ? "No questions for this lesson yet." : "No quiz questions yet.";
         return `
-          <div class="bg-cardbg border border-slate-800 rounded-2xl p-5 text-center space-y-3">
-            <p class="text-slate-300 font-semibold">${escapeHtml(emptyMsg)}</p>
+          <div class="card empty">
+            <p style="font-weight: 600;">${escapeHtml(emptyMsg)}</p>
             ${state.quizFilterLessonId ? `
-              <button type="button" id="clearQuizFilterBtn" class="tap-target px-4 py-2.5 rounded-xl bg-slate-800 text-slate-100 font-bold text-sm border border-slate-700">
-                Show All (${(courseDay()?.quiz || []).length})
+              <button type="button" id="clearQuizFilterBtn" class="btn" style="margin-top: 12px;">
+                Show all (${(courseDay()?.quiz || []).length})
               </button>
             ` : ""}
           </div>
@@ -983,25 +1471,24 @@
       }
 
       const { score, answered } = computeRunningScore(questions);
+      const filterLesson = state.quizFilterLessonId
+        ? (courseDay()?.lessons || []).find(l => l.id === state.quizFilterLessonId)
+        : null;
 
       const filterBanner = state.quizFilterLessonId ? `
-        <div class="flex items-center justify-between bg-sky-950/60 border border-sky-800 rounded-xl px-3.5 py-2 mb-3 text-xs">
-          <span class="text-sky-200 font-semibold">Filtered by lesson</span>
-          <button type="button" id="clearQuizFilterBtn" class="tap-target px-2.5 py-1 rounded bg-slate-900 text-slate-200 font-bold">
-            Show All (${(courseDay()?.quiz || []).length})
-          </button>
+        <div class="card" style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 8px 8px 14px; margin-bottom: 12px;">
+          <span class="small">Only: ${escapeHtml(filterLesson ? filterLesson.title : "this lesson")}</span>
+          <button type="button" id="clearQuizFilterBtn" class="btn btn-sm">Show all (${(courseDay()?.quiz || []).length})</button>
         </div>
       ` : "";
 
+      const pct = Math.round(((state.quizCompleted ? questions.length : state.quizIndex) / questions.length) * 100);
       const scoreBarHtml = `
-        <div class="flex items-center justify-between bg-slate-900/90 border border-slate-800 rounded-xl px-3.5 py-2.5 mb-3">
-          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">
-            ${state.quizCompleted ? "Quiz Results" : `Question ${Math.min(state.quizIndex + 1, questions.length)} of ${questions.length}`}
-          </span>
-          <span class="text-xs font-extrabold text-aws">
-            Score: ${score} / ${questions.length} (${answered} answered)
-          </span>
+        <div class="score-row">
+          <span>${state.quizCompleted ? "Results" : `Question ${Math.min(state.quizIndex + 1, questions.length)} of ${questions.length}`}</span>
+          <span>${score} right &middot; ${answered} answered</span>
         </div>
+        <div class="progress"><span style="width: ${pct}%"></span></div>
       `;
 
       if (state.quizCompleted) {
@@ -1013,54 +1500,42 @@
         });
 
         return `
-          ${filterBanner}
-          ${scoreBarHtml}
-          <section class="bg-cardbg border border-slate-800 rounded-2xl p-5 space-y-4">
-            <div>
-              <span class="text-xs font-bold uppercase tracking-wider text-aws">Final Score</span>
-              <h1 class="text-xl font-extrabold text-white mt-1">
-                ${score} / ${questions.length}
-              </h1>
-              <p class="text-sm text-slate-300 mt-1">
-                ${missedInSet.length === 0
-                  ? "Every question in this quiz set was answered correctly."
-                  : `${missedInSet.length} missed or unanswered question${missedInSet.length === 1 ? "" : "s"} saved to Weak spots.`}
-              </p>
-            </div>
-
-            ${missedInSet.length > 0 ? `
-              <div class="space-y-3 pt-2 border-t border-slate-800">
-                <div class="text-xs font-bold uppercase tracking-wider text-rose-400">Missed Questions</div>
-                ${missedInSet.map(q => {
-                  const rightOpt = (q.options || []).find(o => o.correct);
-                  return `
-                    <div class="bg-slate-900/90 border border-rose-900/60 rounded-xl p-3.5 space-y-1.5">
-                      <p class="text-sm font-semibold text-slate-100">${escapeHtml(q.scenario)}</p>
-                      <p class="text-xs text-emerald-300 font-bold">Correct: ${escapeHtml(rightOpt ? rightOpt.text : "")}</p>
-                      <p class="text-xs text-slate-300">${escapeHtml(q.takeaway)}</p>
-                    </div>
-                  `;
-                }).join("")}
+          <div class="quiz-wrap">
+            ${filterBanner}
+            ${scoreBarHtml}
+            <section class="card pad stack">
+              <div>
+                <span class="label">Your score</span>
+                <h1 style="font-size: 28px; margin-top: 2px;">${score} / ${questions.length}</h1>
+                <p class="small muted" style="margin-top: 4px;">
+                  ${missedInSet.length === 0
+                    ? "Every question in this set was right."
+                    : `${missedInSet.length} missed or skipped question${missedInSet.length === 1 ? "" : "s"} went to Weak spots.`}
+                </p>
               </div>
-            ` : ""}
 
-            <div class="grid grid-cols-2 gap-2.5 pt-2">
-              <button
-                type="button"
-                id="restartQuizBtn"
-                class="tap-target py-3 px-4 rounded-xl bg-aws text-slate-950 font-extrabold text-sm"
-              >
-                Restart Quiz
-              </button>
-              <button
-                type="button"
-                id="goWeakFromResultsBtn"
-                class="tap-target py-3 px-4 rounded-xl bg-slate-800 text-slate-100 font-bold text-sm border border-slate-700"
-              >
-                View Weak Spots
-              </button>
-            </div>
-          </section>
+              ${missedInSet.length > 0 ? `
+                <div class="stack-sm">
+                  <span class="label">To review</span>
+                  ${missedInSet.map(q => {
+                    const rightOpt = (q.options || []).find(o => o.correct);
+                    return `
+                      <div class="why">
+                        <p style="font-weight: 600;">${escapeHtml(q.scenario)}</p>
+                        <p class="small" style="margin-top: 6px; color: var(--ok); font-weight: 600;">Answer: ${escapeHtml(rightOpt ? rightOpt.text : "")}</p>
+                        <p class="small muted" style="margin-top: 4px;">${escapeHtml(q.takeaway)}</p>
+                      </div>
+                    `;
+                  }).join("")}
+                </div>
+              ` : ""}
+
+              <div class="two-btns">
+                <button type="button" id="restartQuizBtn" class="btn btn-primary">Try again</button>
+                <button type="button" id="goWeakFromResultsBtn" class="btn">Weak spots</button>
+              </div>
+            </section>
+          </div>
         `;
       }
 
@@ -1076,38 +1551,26 @@
       const letters = ["A", "B", "C", "D", "E"];
 
       const optionsHtml = options.map((opt, idx) => {
-        let cardClass = "bg-cardbg border-slate-700 text-slate-100 active:bg-cardhover";
-        let badgeClass = "bg-slate-800 text-slate-300 border-slate-700";
-        let statusTag = "";
-
+        let cls = "option";
+        let tag = "";
         if (isLocked) {
           if (opt.correct) {
-            cardClass = "bg-emerald-950/60 border-emerald-500 text-emerald-100";
-            badgeClass = "bg-emerald-500 text-slate-950 border-emerald-400";
-            statusTag = `<span class="text-xs font-extrabold uppercase text-emerald-300">Correct Answer</span>`;
+            cls += " is-right";
+            tag = `<span class="pill tone-ok" style="margin-bottom: 4px;">Right answer</span>`;
           } else if (idx === lockedIdx) {
-            cardClass = "bg-rose-950/60 border-rose-500 text-rose-100";
-            badgeClass = "bg-rose-500 text-white border-rose-400";
-            statusTag = `<span class="text-xs font-extrabold uppercase text-rose-300">Your Pick</span>`;
+            cls += " is-wrong";
+            tag = `<span class="pill tone-risk" style="margin-bottom: 4px;">Your pick</span>`;
           } else {
-            cardClass = "bg-slate-900/70 border-slate-800 text-slate-400 opacity-85";
+            cls += " is-faded";
           }
         }
-
         return `
-          <button
-            type="button"
-            data-quiz-opt="${idx}"
-            ${isLocked ? "disabled" : ""}
-            class="tap-target w-full text-left p-3.5 rounded-xl border transition flex items-start gap-3 ${cardClass}"
-          >
-            <span class="shrink-0 w-7 h-7 rounded-lg border text-xs font-extrabold flex items-center justify-center mt-0.5 ${badgeClass}">
-              ${letters[idx] || idx + 1}
+          <button type="button" data-quiz-opt="${idx}" ${isLocked ? "disabled" : ""} class="${cls}">
+            <span class="letter">${letters[idx] || idx + 1}</span>
+            <span style="flex: 1; min-width: 0;">
+              ${tag ? `<span style="display: block;">${tag}</span>` : ""}
+              ${escapeHtml(opt.text)}
             </span>
-            <div class="flex-1 min-w-0">
-              ${statusTag ? `<div class="mb-1">${statusTag}</div>` : ""}
-              <div class="text-[15px] leading-snug font-medium">${escapeHtml(opt.text)}</div>
-            </div>
           </button>
         `;
       }).join("");
@@ -1119,89 +1582,46 @@
         const isRetestMode = state.retestQueueIds.has(question.id);
         const storedSnap = StorageStore.readAll().find(m => m.id === question.id);
 
-        let statusBadge = gotItRight ? "Correct" : "Saved to Weak Spots";
+        let statusText = gotItRight ? "Right" : "Saved to Weak spots";
         if (isRetestMode && gotItRight) {
-          statusBadge = storedSnap ? `Retest Streak: ${storedSnap.streak}/2` : "Cleared (2/2 Streak)";
+          statusText = storedSnap ? `Retest streak ${storedSnap.streak}/2` : "Cleared (2/2)";
         } else if (isRetestMode && !gotItRight) {
-          statusBadge = "Retest Streak Reset: 0/2";
+          statusText = "Retest streak reset to 0/2";
         }
 
         breakdownHtml = `
-          <div class="mt-4 bg-cardbg border border-slate-800 rounded-2xl p-4 space-y-3">
-            <div class="flex items-center justify-between gap-2">
-              <span class="px-2.5 py-1 rounded-lg text-xs font-extrabold uppercase ${
-                gotItRight
-                  ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
-                  : "bg-rose-500/20 text-rose-300 border border-rose-500/40"
-              }">
-                ${escapeHtml(statusBadge)}
-              </span>
-              <span class="text-xs text-slate-400">Answer locked</span>
-            </div>
-
-            <div class="space-y-2">
-              <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Option Breakdown</div>
+          <section class="card pad stack" style="margin-top: 14px;">
+            <div><span class="pill ${gotItRight ? "tone-ok" : "tone-risk"}">${escapeHtml(statusText)}</span></div>
+            <div class="stack-sm">
               ${options.map((opt, idx) => `
-                <div class="p-3 rounded-xl border text-sm ${
-                  opt.correct
-                    ? "bg-emerald-950/35 border-emerald-800/70 text-emerald-100"
-                    : "bg-slate-900/90 border-slate-800 text-slate-300"
-                }">
-                  <div class="font-bold mb-0.5 ${opt.correct ? "text-emerald-300" : "text-rose-300"}">
-                    ${letters[idx]}. ${opt.correct ? "Why right:" : "Why wrong:"}
-                  </div>
+                <div class="why ${opt.correct ? "right" : "wrong"}">
+                  <b>${letters[idx]} &middot; ${opt.correct ? "Why it's right" : "Why it's wrong"}</b>
                   <p>${escapeHtml(opt.why)}</p>
                 </div>
               `).join("")}
             </div>
-
-            <div class="bg-awsdim/50 border border-aws/50 rounded-xl p-3.5">
-              <div class="text-xs font-extrabold uppercase tracking-wider text-aws mb-1">Exam Takeaway</div>
-              <p class="text-sm text-amber-100">${escapeHtml(question.takeaway)}</p>
+            <div class="takeaway">
+              <span class="label">Remember for the exam</span>
+              <p>${escapeHtml(question.takeaway)}</p>
             </div>
-          </div>
+          </section>
         `;
       }
 
       return `
-        ${filterBanner}
-        ${scoreBarHtml}
-
-        <section class="bg-cardbg border border-slate-800 rounded-2xl p-4 mb-3">
-          <div class="text-xs font-bold uppercase tracking-wider text-sky-400 mb-1.5">Scenario</div>
-          <p class="text-slate-100 text-[15px] leading-relaxed font-medium">
-            ${escapeHtml(question.scenario)}
-          </p>
-        </section>
-
-        <section class="space-y-2.5" aria-label="Answer Options">
-          ${optionsHtml}
-        </section>
-
-        ${breakdownHtml}
-
-        <div class="grid grid-cols-2 gap-2.5 mt-4">
-          <button
-            type="button"
-            id="prevQuestionBtn"
-            ${isFirstQuestion ? "disabled" : ""}
-            class="tap-target py-3 px-4 rounded-xl bg-slate-900 border border-slate-700 text-slate-200 font-bold text-sm ${
-              isFirstQuestion ? "opacity-40" : "active:bg-slate-800"
-            }"
-          >
-            Previous
-          </button>
-          <button
-            type="button"
-            id="nextQuestionBtn"
-            class="tap-target py-3 px-4 rounded-xl font-bold text-sm ${
-              isLastQuestion
-                ? "bg-aws text-slate-950 font-extrabold active:opacity-90"
-                : "bg-sky-600 text-white active:bg-sky-500"
-            }"
-          >
-            ${isLastQuestion ? "See Results" : "Next"}
-          </button>
+        <div class="quiz-wrap">
+          ${filterBanner}
+          ${scoreBarHtml}
+          <section class="card pad" style="margin-bottom: 12px;">
+            <span class="label">Scenario</span>
+            <p style="margin-top: 4px; font-size: 16.5px;">${escapeHtml(question.scenario)}</p>
+          </section>
+          <section class="stack-sm" aria-label="Answer options">${optionsHtml}</section>
+          ${breakdownHtml}
+          <div class="two-btns" style="margin-top: 16px;">
+            <button type="button" id="prevQuestionBtn" class="btn" ${isFirstQuestion ? "disabled" : ""}>Previous</button>
+            <button type="button" id="nextQuestionBtn" class="btn btn-primary">${isLastQuestion ? "See results" : "Next"}</button>
+          </div>
         </div>
       `;
     }
@@ -1214,21 +1634,11 @@
 
       if (!snapshots.length) {
         return `
-          <div class="bg-cardbg border border-slate-800 rounded-2xl p-6 text-center space-y-3">
-            <div class="w-12 h-12 rounded-full bg-emerald-500/20 text-emerald-300 mx-auto flex items-center justify-center">
-              ${ICON_OK}
-            </div>
-            <h1 class="text-lg font-extrabold text-white">No Weak Spots</h1>
-            <p class="text-sm text-slate-400">
-              Missed or unanswered quiz questions appear here. Two correct retests in a row clear an item.
-            </p>
-            <button
-              type="button"
-              id="goQuizBtn"
-              class="tap-target mt-2 px-5 py-3 rounded-xl bg-aws text-slate-950 font-extrabold text-sm"
-            >
-              Go to Quiz
-            </button>
+          <div class="card empty" style="max-width: 560px;">
+            <div class="circle">${ICONS.check}</div>
+            <h1 style="font-size: 19px;">Nothing to review</h1>
+            <p class="small muted" style="margin-top: 6px;">Questions you miss in the quiz land here. Get one right twice in a row and it clears.</p>
+            <button type="button" id="goQuizBtn" class="btn btn-primary" style="margin-top: 14px;">Go to quiz</button>
           </div>
         `;
       }
@@ -1236,63 +1646,30 @@
       const listHtml = snapshots.map(snap => {
         const streak = snap.streak || 0;
         return `
-          <article class="bg-cardbg border border-slate-800 rounded-2xl p-4 space-y-3">
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[11px] font-bold uppercase">
-                  Day ${escapeHtml(snap.day)}
-                </span>
-                <span class="px-2 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-800/60 text-[11px] font-bold">
-                  Streak: ${streak}/2
-                </span>
+          <article class="card pad stack-sm">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+              <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                <span class="pill tone-plain">Day ${escapeHtml(snap.day)}</span>
+                <span class="pill tone-warn">Streak ${streak}/2</span>
               </div>
-              <button
-                type="button"
-                data-retest-id="${escapeHtml(snap.id)}"
-                class="tap-target px-3.5 py-1.5 rounded-lg bg-aws text-slate-950 font-extrabold text-xs active:opacity-90"
-              >
-                Retest
-              </button>
+              <button type="button" data-retest-id="${escapeHtml(snap.id)}" class="btn btn-sm btn-primary">Retest</button>
             </div>
-
-            <p class="text-sm text-slate-100 font-medium leading-snug">
-              ${escapeHtml(snap.scenario)}
-            </p>
-
-            ${snap.correctText ? `
-              <div class="text-xs text-emerald-300 font-semibold">
-                Answer: ${escapeHtml(snap.correctText)}
-              </div>
-            ` : ""}
-
-            ${snap.takeaway ? `
-              <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 text-xs">
-                <span class="font-bold text-sky-300">Takeaway: </span>
-                <span class="text-slate-200">${escapeHtml(snap.takeaway)}</span>
-              </div>
-            ` : ""}
+            <p style="font-weight: 600;">${escapeHtml(snap.scenario)}</p>
+            ${snap.correctText ? `<p class="small" style="color: var(--ok); font-weight: 600;">Answer: ${escapeHtml(snap.correctText)}</p>` : ""}
+            ${snap.takeaway ? `<p class="small muted">${escapeHtml(snap.takeaway)}</p>` : ""}
           </article>
         `;
       }).join("");
 
       return `
-        <div class="flex items-center justify-between gap-2 mb-3">
+        <div class="page-head" style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px;">
           <div>
-            <h1 class="text-lg font-extrabold text-white">Weak Spots (${snapshots.length})</h1>
-            <p class="text-xs text-slate-400">Two correct retests in a row clear each item.</p>
+            <h1>Weak spots (${snapshots.length})</h1>
+            <p class="small muted">Two right retests in a row clear an item.</p>
           </div>
-          <button
-            type="button"
-            id="copyForClaudeBtn"
-            class="tap-target px-3.5 py-2 rounded-xl bg-sky-600 text-white font-bold text-xs active:bg-sky-500"
-          >
-            ${state.copyFeedback ? "Copied!" : "Copy for Claude"}
-          </button>
+          <button type="button" id="copyForClaudeBtn" class="btn btn-sm">${state.copyFeedback ? "Copied" : "Copy for Claude"}</button>
         </div>
-
-        <div class="space-y-3">
-          ${listHtml}
-        </div>
+        <div class="list two">${listHtml}</div>
       `;
     }
 
@@ -1300,56 +1677,124 @@
     // MASTER RENDER
     // =========================================================================
     function render() {
-      renderTopBar();
       const main = document.getElementById("appMain");
 
       if (courseDay() == null && state.activeTab !== "weak" && !state.retestSingleQuestionId) {
+        renderFrame();
         const loadedDays = window.DAYS ? Object.keys(window.DAYS).map(Number).sort((a, b) => a - b) : [];
         const firstLoaded = loadedDays[0] || 1;
         main.innerHTML = `
-          <div class="bg-cardbg border border-slate-800 rounded-2xl p-6 text-center space-y-3 mt-4">
-            <div class="inline-block px-3 py-1 rounded-full bg-slate-800 text-slate-300 text-xs font-bold">
-              Day ${state.selectedDay}
-            </div>
-            <h2 class="text-lg font-extrabold text-white">Day ${state.selectedDay} Not Loaded</h2>
-            <p class="text-sm text-slate-400">
-              Day ${state.selectedDay} data is not yet available. Stored Weak spots remain accessible and retestable.
-            </p>
-            <button
-              type="button"
-              data-day="${firstLoaded}"
-              class="tap-target px-5 py-3 rounded-xl bg-aws text-slate-950 font-extrabold text-sm"
-            >
-              Go to Day ${firstLoaded}
-            </button>
+          <div class="card empty" style="max-width: 560px;">
+            <span class="pill tone-plain">Day ${state.selectedDay}</span>
+            <h2 style="font-size: 19px; margin-top: 10px;">Day ${state.selectedDay} isn't ready yet</h2>
+            <p class="small muted" style="margin-top: 6px;">Its lessons haven't been added. Your weak spots are still there to retest.</p>
+            <button type="button" data-go-day="${firstLoaded}" class="btn btn-primary" style="margin-top: 14px;">Go to Day ${firstLoaded}</button>
           </div>
         `;
         return;
       }
 
+      let html = "";
+      if (state.activeTab === "learn") html = renderLearnTab();
+      else if (state.activeTab === "compare") html = renderCompareTab();
+      else if (state.activeTab === "quiz") html = renderQuizTab();
+      else if (state.activeTab === "weak") html = renderWeakSpotsTab();
+
+      // Frame after the tab so "seen" ticks in the sidebar are current
+      renderFrame();
+      main.innerHTML = html;
       if (state.activeTab === "learn") {
-        main.innerHTML = renderLearnTab();
-      } else if (state.activeTab === "compare") {
-        main.innerHTML = renderCompareTab();
-      } else if (state.activeTab === "quiz") {
-        main.innerHTML = renderQuizTab();
-      } else if (state.activeTab === "weak") {
-        main.innerHTML = renderWeakSpotsTab();
+        layoutFlow();
+        watchFlowSize();
       }
+    }
+
+    // On phones the panel sits under the diagram; bring it up a little after a tap
+    function nudgeToDetail() {
+      if (window.innerWidth >= 960) return;
+      const panel = document.getElementById("detailPanel");
+      if (!panel) return;
+      const top = panel.getBoundingClientRect().top;
+      if (top > window.innerHeight - 140) {
+        window.scrollBy({ top: top - window.innerHeight * 0.4, behavior: "smooth" });
+      }
+    }
+
+    // =========================================================================
+    // STEP NAVIGATION
+    // =========================================================================
+    function goStep(delta) {
+      const lesson = getActiveLesson();
+      if (!lesson) return;
+      stopRun();
+      state.deeperOpen = false;
+      if (lesson.type === "branching") {
+        if (delta < 0 && state.branchVisitedIds.length > 1) {
+          state.branchVisitedIds.pop();
+          state.branchCurrentNodeId = state.branchVisitedIds[state.branchVisitedIds.length - 1];
+          state.branchSelectedPresetId = null;
+          render();
+        }
+        return;
+      }
+      const nodes = chainNodes(lesson);
+      const idx = Math.max(0, nodes.findIndex(n => n.id === state.activeNodeId));
+      const next = nodes[idx + delta];
+      if (next) {
+        state.activeNodeId = next.id;
+        render();
+      }
+    }
+
+    function runPreset(preset) {
+      stopRun();
+      const path = Array.isArray(preset.path) ? preset.path : [];
+      if (!path.length) return;
+      state.branchSelectedPresetId = preset.id;
+      const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      let k = reduce ? path.length : 1;
+      const stepOnce = () => {
+        state.branchVisitedIds = path.slice(0, k);
+        state.branchCurrentNodeId = path[k - 1];
+        state.deeperOpen = false;
+        render();
+        if (k < path.length) {
+          k += 1;
+          state.runTimer = setTimeout(stepOnce, 750);
+        } else {
+          state.runTimer = null;
+        }
+      };
+      stepOnce();
+    }
+
+    function setTheme(dark) {
+      document.documentElement.classList.toggle("dark", dark);
+      try { window.localStorage.setItem(THEME_KEY, dark ? "dark" : "light"); } catch (e) {}
+      render();
     }
 
     // =========================================================================
     // EVENT DELEGATION
     // =========================================================================
+    document.addEventListener("change", (e) => {
+      if (e.target.classList && e.target.classList.contains("day-select")) {
+        state.selectedDay = Number(e.target.value);
+        const dayLessons = courseDay()?.lessons || [];
+        if (dayLessons.length && !dayLessons.some(l => l.id === state.selectedLessonId)) {
+          state.selectedLessonId = dayLessons[0].id;
+          resetLessonState();
+        }
+        render();
+      }
+    });
+
     document.addEventListener("click", (e) => {
-      // 1. Glossary term click
+      // 1. Glossary term
       const glossEl = e.target.closest(".glossary-term");
       if (glossEl) {
         e.stopPropagation();
-        openGlossary(
-          glossEl.getAttribute("data-term"),
-          glossEl.getAttribute("data-plain")
-        );
+        openGlossary(glossEl.getAttribute("data-term"), glossEl.getAttribute("data-plain"));
         return;
       }
 
@@ -1359,110 +1804,139 @@
         return;
       }
 
-      // 3. Bottom Tab Bar
+      // 3. Theme toggle
+      if (e.target.closest(".theme-toggle")) {
+        setTheme(!document.documentElement.classList.contains("dark"));
+        return;
+      }
+
+      // 4. Tabs (bottom bar and sidebar)
       const navBtn = e.target.closest(".nav-tab");
       if (navBtn) {
+        stopRun();
         state.activeTab = navBtn.getAttribute("data-tab");
         render();
         window.scrollTo({ top: 0, behavior: "smooth" });
         return;
       }
 
-      // 4. Day Picker
-      const dayBtn = e.target.closest("[data-day]");
-      if (dayBtn) {
-        state.selectedDay = Number(dayBtn.getAttribute("data-day"));
+      // 5. "Go to Day N" on a day that isn't ready
+      const goDayBtn = e.target.closest("[data-go-day]");
+      if (goDayBtn) {
+        state.selectedDay = Number(goDayBtn.getAttribute("data-go-day"));
         render();
         return;
       }
 
-      // 5. Lesson Picker
+      // 6. Lesson pickers
       const lessonBtn = e.target.closest("[data-lesson-id]");
       if (lessonBtn) {
         state.selectedLessonId = lessonBtn.getAttribute("data-lesson-id");
-        state.expandedNodeIds.clear();
-        state.expandedDeeperNodeIds.clear();
-        state.branchCurrentNodeId = null;
-        state.branchVisitedIds = [];
-        state.branchSelectedPresetId = null;
+        resetLessonState();
         render();
+        window.scrollTo({ top: 0, behavior: "smooth" });
         return;
       }
 
-      // 6. BEFORE / AFTER Toggle
+      // 7. Before / After toggle
       const baBtn = e.target.closest("[data-ba-mode]");
       if (baBtn) {
         state.beforeAfterState = baBtn.getAttribute("data-ba-mode");
-        state.expandedNodeIds.clear();
-        state.expandedDeeperNodeIds.clear();
+        state.activeNodeId = null;
+        state.deeperOpen = false;
         render();
         return;
       }
 
-      // 7. Accordion Node Expand/Collapse (Direct class toggle, no full re-render)
-      const nodeToggle = e.target.closest("[data-toggle-node]");
-      if (nodeToggle) {
-        const id = nodeToggle.getAttribute("data-toggle-node");
-        const bodyId = nodeToggle.getAttribute("data-node-body");
-        const chevId = nodeToggle.getAttribute("data-node-chev");
-        const nextOpen = !state.expandedNodeIds.has(id);
-        if (nextOpen) {
-          state.expandedNodeIds.add(id);
-        } else {
-          state.expandedNodeIds.delete(id);
-        }
-        nodeToggle.setAttribute("aria-expanded", String(nextOpen));
-        toggleAccordionDom(bodyId, chevId, nextOpen);
+      // 8. Learning mode (Simple / Full)
+      const modeBtn = e.target.closest("[data-mode]");
+      if (modeBtn) {
+        state.learningMode = modeBtn.getAttribute("data-mode") === "full" ? "full" : "simple";
+        writePref(MODE_KEY, state.learningMode);
+        render();
         return;
       }
 
-      // 7b. "Go deeper" Accordion Expand/Collapse (Direct class toggle, no full re-render)
-      const deeperToggle = e.target.closest("[data-toggle-deeper]");
-      if (deeperToggle) {
-        const id = deeperToggle.getAttribute("data-toggle-deeper");
-        const bodyId = deeperToggle.getAttribute("data-deeper-body");
-        const chevId = deeperToggle.getAttribute("data-deeper-chev");
-        const nextOpen = !state.expandedDeeperNodeIds.has(id);
-        if (nextOpen) {
-          state.expandedDeeperNodeIds.add(id);
+      // 9. Flowchart box tap
+      const nodeBtn = e.target.closest("[data-node-id]");
+      if (nodeBtn) {
+        const id = nodeBtn.getAttribute("data-node-id");
+        const lesson = getActiveLesson();
+        stopRun();
+        state.deeperOpen = false;
+        if (lesson && lesson.type === "branching") {
+          const at = state.branchVisitedIds.indexOf(id);
+          if (at >= 0) {
+            // Tapping a box on the path rewinds to it
+            state.branchVisitedIds = state.branchVisitedIds.slice(0, at + 1);
+          } else {
+            const current = (lesson.nodes || []).find(n => n.id === state.branchCurrentNodeId);
+            const isNextHop = current && (current.branches || []).some(b => b.toNodeId === id);
+            if (isNextHop) {
+              state.branchVisitedIds.push(id);
+            } else {
+              // Jumping to a box that isn't next: show it without a path behind it
+              state.branchVisitedIds = [lesson.nodes[0].id];
+              if (id !== lesson.nodes[0].id) state.branchVisitedIds.push(id);
+            }
+          }
+          state.branchCurrentNodeId = id;
+          state.branchSelectedPresetId = null;
         } else {
-          state.expandedDeeperNodeIds.delete(id);
+          state.activeNodeId = id;
         }
-        deeperToggle.setAttribute("aria-expanded", String(nextOpen));
-        toggleAccordionDom(bodyId, chevId, nextOpen);
+        render();
+        nudgeToDetail();
         return;
       }
 
-      // 8. Branching Decision Choice
+      // 10. Step back / next
+      if (e.target.closest("#stepBackBtn")) { goStep(-1); return; }
+      if (e.target.closest("#stepNextBtn")) { goStep(1); return; }
+
+      // 11. Go deeper / overview reveal
+      const deeperBtn = e.target.closest("#deeperToggle");
+      if (deeperBtn) {
+        state.deeperOpen = !state.deeperOpen;
+        deeperBtn.setAttribute("aria-expanded", String(state.deeperOpen));
+        toggleReveal("deeperBody", "deeperChev", state.deeperOpen);
+        return;
+      }
+      const overviewBtn = e.target.closest("#overviewToggle");
+      if (overviewBtn) {
+        state.overviewOpen = !state.overviewOpen;
+        overviewBtn.setAttribute("aria-expanded", String(state.overviewOpen));
+        toggleReveal("overviewBody", "overviewChev", state.overviewOpen);
+        return;
+      }
+
+      // 12. Branch choice in the panel
       const branchBtn = e.target.closest("[data-branch-to]");
       if (branchBtn) {
+        stopRun();
         const nextId = branchBtn.getAttribute("data-branch-to");
         state.branchCurrentNodeId = nextId;
         state.branchVisitedIds.push(nextId);
         state.branchSelectedPresetId = null;
+        state.deeperOpen = false;
         render();
         return;
       }
 
-      // 9. Branching Preset ("Run a request")
+      // 13. Preset run ("Watch a request go through")
       const presetBtn = e.target.closest("[data-run-preset]");
       if (presetBtn) {
-        const presetId = presetBtn.getAttribute("data-run-preset");
         const lesson = getActiveLesson();
         const presets = Array.isArray(lesson.presets) ? lesson.presets : [];
-        const found = presets.find(p => p.id === presetId);
-        if (found) {
-          state.branchSelectedPresetId = found.id;
-          state.branchVisitedIds = [...found.path];
-          state.branchCurrentNodeId = found.path[found.path.length - 1];
-          render();
-        }
+        const found = presets.find(p => p.id === presetBtn.getAttribute("data-run-preset"));
+        if (found) runPreset(found);
         return;
       }
 
-      // 10. Reset Branching Flow
-      if (e.target.id === "resetBranchBtn") {
+      // 14. Start the decision again
+      if (e.target.closest("#resetBranchBtn")) {
         const lesson = getActiveLesson();
+        stopRun();
         const firstId = lesson.nodes[0]?.id || null;
         state.branchCurrentNodeId = firstId;
         state.branchVisitedIds = firstId ? [firstId] : [];
@@ -1471,12 +1945,12 @@
         return;
       }
 
-      // 11. "Test me on this lesson"
+      // 15. "Test me on this lesson"
       const testLessonBtn = e.target.closest("[data-test-lesson]");
       if (testLessonBtn) {
-        const lessonId = testLessonBtn.getAttribute("data-test-lesson");
+        stopRun();
         state.retestSingleQuestionId = null;
-        state.quizFilterLessonId = lessonId;
+        state.quizFilterLessonId = testLessonBtn.getAttribute("data-test-lesson");
         state.quizIndex = 0;
         state.quizCompleted = false;
         state.activeTab = "quiz";
@@ -1485,24 +1959,19 @@
         return;
       }
 
-      // 12. Compare Card Wrong-Options Toggle (Direct class toggle, no full re-render)
+      // 16. Compare card wrong-options toggle
       const compareToggle = e.target.closest("[data-toggle-compare]");
       if (compareToggle) {
         const idx = Number(compareToggle.getAttribute("data-toggle-compare"));
-        const bodyId = compareToggle.getAttribute("data-compare-body");
-        const chevId = compareToggle.getAttribute("data-compare-chev");
         const nextOpen = !state.revealedCompareIdx.has(idx);
-        if (nextOpen) {
-          state.revealedCompareIdx.add(idx);
-        } else {
-          state.revealedCompareIdx.delete(idx);
-        }
+        if (nextOpen) state.revealedCompareIdx.add(idx);
+        else state.revealedCompareIdx.delete(idx);
         compareToggle.setAttribute("aria-expanded", String(nextOpen));
-        toggleAccordionDom(bodyId, chevId, nextOpen);
+        toggleReveal(compareToggle.getAttribute("data-compare-body"), compareToggle.getAttribute("data-compare-chev"), nextOpen);
         return;
       }
 
-      // 13. Quiz Option Tap (LOCKS ON FIRST TAP)
+      // 17. Quiz option tap (locks on first tap)
       const quizOptBtn = e.target.closest("[data-quiz-opt]");
       if (quizOptBtn) {
         const questions = getQuizQuestions();
@@ -1534,8 +2003,8 @@
         return;
       }
 
-      // 14. Quiz Next (no wrap; saves unanswered questions as misses only on normal quiz runs)
-      if (e.target.id === "nextQuestionBtn") {
+      // 18. Quiz next / previous / filters / restart
+      if (e.target.closest("#nextQuestionBtn")) {
         const questions = getQuizQuestions();
         if (state.quizIndex < questions.length - 1) {
           state.quizIndex += 1;
@@ -1553,15 +2022,13 @@
         window.scrollTo({ top: 0, behavior: "smooth" });
         return;
       }
-      if (e.target.id === "prevQuestionBtn") {
-        if (state.quizIndex > 0) {
-          state.quizIndex -= 1;
-        }
+      if (e.target.closest("#prevQuestionBtn")) {
+        if (state.quizIndex > 0) state.quizIndex -= 1;
         render();
         window.scrollTo({ top: 0, behavior: "smooth" });
         return;
       }
-      if (e.target.id === "clearQuizFilterBtn") {
+      if (e.target.closest("#clearQuizFilterBtn")) {
         state.retestSingleQuestionId = null;
         state.quizFilterLessonId = null;
         state.quizIndex = 0;
@@ -1569,7 +2036,7 @@
         render();
         return;
       }
-      if (e.target.id === "restartQuizBtn") {
+      if (e.target.closest("#restartQuizBtn")) {
         const questions = getQuizQuestions();
         questions.forEach(q => {
           delete state.lockedAnswers[q.id];
@@ -1581,14 +2048,14 @@
         render();
         return;
       }
-      if (e.target.id === "goWeakFromResultsBtn") {
+      if (e.target.closest("#goWeakFromResultsBtn")) {
         state.retestSingleQuestionId = null;
         state.activeTab = "weak";
         render();
         return;
       }
 
-      // 15. Weak Spots: Retest button (runs as a one-question session from stored snapshot)
+      // 19. Weak spots: retest (runs as a one-question session from the stored snapshot)
       const retestBtn = e.target.closest("[data-retest-id]");
       if (retestBtn) {
         const qId = retestBtn.getAttribute("data-retest-id");
@@ -1622,16 +2089,16 @@
         return;
       }
 
-      // 16. Weak Spots: Go Quiz button
-      if (e.target.id === "goQuizBtn") {
+      // 20. Weak spots: go to quiz
+      if (e.target.closest("#goQuizBtn")) {
         state.activeTab = "quiz";
         state.quizCompleted = false;
         render();
         return;
       }
 
-      // 17. Weak Spots: Copy for Claude (only shows "Copied!" on confirmed success)
-      if (e.target.id === "copyForClaudeBtn") {
+      // 21. Weak spots: copy for Claude (only shows "Copied" on confirmed success)
+      if (e.target.closest("#copyForClaudeBtn")) {
         const snapshots = StorageStore.readAll();
         const plainLines = [
           "AWS SAA-C03 Weak Spots:",
@@ -1661,11 +2128,28 @@
             document.body.removeChild(ta);
             if (ok) onCopySuccess();
           } catch (err) {
-            // Do not show Copied! on failure
+            // Do not show Copied on failure
           }
         }
         return;
       }
+    });
+
+    // Keyboard: Escape closes the sheet, Enter/Space opens a glossary word,
+    // left/right arrows move between steps on the Learn tab
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { closeGlossary(); return; }
+      const glossEl = e.target.closest && e.target.closest(".glossary-term");
+      if (glossEl && (e.key === "Enter" || e.key === " ")) {
+        e.preventDefault();
+        openGlossary(glossEl.getAttribute("data-term"), glossEl.getAttribute("data-plain"));
+        return;
+      }
+      const typing = e.target && (e.target.tagName === "INPUT" || e.target.tagName === "SELECT" || e.target.tagName === "TEXTAREA");
+      if (typing || state.activeTab !== "learn") return;
+      if (!document.getElementById("glossaryOverlay").classList.contains("hidden")) return;
+      if (e.key === "ArrowRight") goStep(1);
+      if (e.key === "ArrowLeft") goStep(-1);
     });
 
     // =========================================================================
@@ -1673,35 +2157,29 @@
     // =========================================================================
     function openGlossary(term, plain) {
       const overlay = document.getElementById("glossaryOverlay");
-      const sheet   = document.getElementById("glossarySheet");
-      const title   = document.getElementById("glossaryTitle");
-      const body    = document.getElementById("glossaryBody");
+      const sheet = document.getElementById("glossarySheet");
+      const title = document.getElementById("glossaryTitle");
+      const body = document.getElementById("glossaryBody");
       if (!overlay || !sheet || !title || !body) return;
       title.textContent = term || "";
-      body.textContent  = plain || "";
+      body.textContent = plain || "";
       overlay.classList.remove("hidden");
-      // Allow the browser to paint "flex" before removing translate so the
-      // CSS transition actually runs.
+      overlay.setAttribute("aria-hidden", "false");
       requestAnimationFrame(() => {
-        sheet.classList.remove("translate-y-full");
+        requestAnimationFrame(() => sheet.classList.add("is-open"));
       });
     }
 
     function closeGlossary() {
       const overlay = document.getElementById("glossaryOverlay");
-      const sheet   = document.getElementById("glossarySheet");
-      if (!overlay || !sheet) return;
-      sheet.classList.add("translate-y-full");
-      // Hide overlay after the slide-down transition (220 ms matches Tailwind duration)
+      const sheet = document.getElementById("glossarySheet");
+      if (!overlay || !sheet || overlay.classList.contains("hidden")) return;
+      sheet.classList.remove("is-open");
       setTimeout(() => {
         overlay.classList.add("hidden");
-      }, 240);
+        overlay.setAttribute("aria-hidden", "true");
+      }, 230);
     }
-
-    // Close on Escape key
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") closeGlossary();
-    });
 
     // Initial render
     render();
